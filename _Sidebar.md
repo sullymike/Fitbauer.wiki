@@ -17,6 +17,7 @@
 **Reference**
 - [Command-line tools](Command-line-tools)
 - [Session format](Session-format)
+- [Sextet model (spec)](Sextet-model)
 - [Architecture](Architecture)
 
 ### 🇪🇸 Español
@@ -36,6 +37,7 @@
 **Referencia**
 - [Línea de comandos](ES-Linea-de-comandos)
 - [Formato de sesión](ES-Formato-de-sesion)
+- [Modelo de sextete (spec)](ES-Modelo-de-sextete)
 - [Arquitectura](ES-Arquitectura)
 - [NORMOS bajo DOSBox](ES-NORMOS-DOSBox)
 
