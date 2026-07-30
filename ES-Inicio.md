@@ -7,7 +7,7 @@ ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v4.17.3**.
 
 🇬🇧 [English version](Home)
 
-<img src="img/captura-pantalla-principal.png" alt="Ventana principal de Fitbauer" width="820">
+<img src="https://raw.githubusercontent.com/sullymike/Fitbauer/main/docs/img/captura-pantalla-principal.png" alt="Ventana principal de Fitbauer" width="820">
 
 ## Por dónde empezar
 

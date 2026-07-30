@@ -7,7 +7,7 @@
 
 🇪🇸 [Versión en español](ES-Inicio)
 
-<img src="img/captura-pantalla-principal.png" alt="Fitbauer main window" width="820">
+<img src="https://raw.githubusercontent.com/sullymike/Fitbauer/main/docs/img/captura-pantalla-principal.png" alt="Fitbauer main window" width="820">
 
 ## Where to start
 
