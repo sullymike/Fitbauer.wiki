@@ -1,4 +1,4 @@
-**[Fitbauer](Home)** v4.17.3
+**[Fitbauer](Home)** v5.0.0
 
 ### 🇬🇧 English
 **Start**
@@ -16,6 +16,7 @@
 - [Batch fitting](Batch-fitting)
 **Reference**
 - [Command-line tools](Command-line-tools)
+- [NORMOS (.JOB)](NORMOS-interoperability)
 - [Session format](Session-format)
 - [Sextet model (spec)](Sextet-model)
 - [Architecture](Architecture)
@@ -36,10 +37,10 @@
 - [Ajuste en serie](ES-Ajuste-en-serie)
 **Referencia**
 - [Línea de comandos](ES-Linea-de-comandos)
+- [NORMOS (.JOB)](ES-NORMOS-interoperabilidad)
 - [Formato de sesión](ES-Formato-de-sesion)
 - [Modelo de sextete (spec)](ES-Modelo-de-sextete)
 - [Arquitectura](ES-Arquitectura)
-- [NORMOS bajo DOSBox](ES-NORMOS-DOSBox)
 
 ---
 [Repository](https://github.com/sullymike/Fitbauer) · [Releases](https://github.com/sullymike/Fitbauer/releases)

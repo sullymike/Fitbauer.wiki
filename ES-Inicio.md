@@ -1,13 +1,19 @@
 # Fitbauer
 
 **Software para el ajuste y análisis de espectros Mössbauer** — cargar, doblar, simular y
-ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v4.17.3**.
+ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.0.0**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Departamento de Química Física, UAM*
 
 🇬🇧 [English version](Home)
 
 <img src="https://raw.githubusercontent.com/sullymike/Fitbauer/main/docs/img/captura-pantalla-principal.png" alt="Ventana principal de Fitbauer" width="820">
+
+Fitbauer reproduce **NORMOS** y lee y escribe sus ficheros `.JOB`. La física se ha
+contrastado sobre 411 espectros sintéticos y sobre 564 ajustes reales hechos con el
+programa original: en 355 de 503 trabajos comparables (71 %) iguala o mejora su χ²
+reducido. Ver [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) y los
+[informes de validación](https://github.com/sullymike/Fitbauer/blob/main/validacion/informe).
 
 ## Por dónde empezar
 
@@ -20,6 +26,7 @@ ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v4.17.3**.
 | Ajustar distribuciones `P(BHF)` o `P(ΔEQ)` | [Distribuciones](ES-Distribuciones) |
 | Obtener barras de error realistas | [Verosimilitud perfilada](ES-Verosimilitud-perfilada) |
 | Ajustar una serie de temperaturas | [Ajuste en serie](ES-Ajuste-en-serie) |
+| Abrir un `.JOB` de NORMOS | [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) |
 | Ajustar sin interfaz gráfica | [Línea de comandos](ES-Linea-de-comandos) |
 | Entender la organización del código | [Arquitectura](ES-Arquitectura) |
 

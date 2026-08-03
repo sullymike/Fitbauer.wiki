@@ -22,10 +22,13 @@ python mossbauer_fit_cli.py --template template.json --spectrum sample.adt \
 <details><summary>Full options</summary>
 
 ```text
-usage: mossbauer_fit_cli.py [-h] --template TEMPLATE
-                            --spectrum SPECTRUM [SPECTRUM ...] --out OUT
-                            [--vmax VMAX] [--bootstrap N]
-                            [--profile-likelihood] [--quiet]
+usage: mossbauer_fit_cli.py [-h] --template TEMPLATE --spectrum SPECTRUM
+                            [SPECTRUM ...] --out OUT [--vmax VMAX]
+                            [--bootstrap N] [--profile-likelihood]
+                            [--sextet-pattern {alpha_fe,normos}]
+                            [--intensity-convention {depth,area}]
+                            [--export-job FICHERO] [--src-frac F]
+                            [--line-asym A] [--quiet]
 
 Ajuste Mössbauer desde línea de comandos: una plantilla + espectros → ficheros de resultado.
 
@@ -73,6 +76,28 @@ options:
                         (solo con un espectro).
   --profile-likelihood  Intervalos asimétricos 1σ/2σ por verosimilitud
                         perfilada (solo con un espectro).
+  --sextet-pattern {alpha_fe,normos}
+                        Convenio de posiciones del sexteto: 'alpha_fe' (patrón
+                        publicado de α-Fe, por defecto) o 'normos' (derivado
+                        de los momentos nucleares, como NORMOS-SITE). Afecta
+                        al sexteto discreto, al Hamiltoniano completo y al
+                        kernel de distribución.
+  --intensity-convention {depth,area}
+                        Razones int1/int2 entre líneas de una componente:
+                        'depth' (profundidad, histórico) o 'area' (ÁREA, que
+                        es lo que son físicamente las probabilidades 3:2:1 y
+                        lo que significan D13/D23 en NORMOS). Solo difieren si
+                        las anchuras relativas no son 1.
+  --export-job FICHERO  Escribe el modelo ajustado como fichero .JOB de
+                        NORMOS-SITE (para comparar en NORMOS o compartir la
+                        configuración). No ejecuta NORMOS.
+  --src-frac F          Fracción RESONANTE de la fuente (FSO de NORMOS-SITE),
+                        solo con el modelo de absorbente 'transmission': la
+                        transmisión satura en 1−F en vez de en 0. Por defecto
+                        1 (toda la radiación es resonante).
+  --line-asym A         Asimetría de línea por interferencia (AKS de NORMOS-
+                        SITE): el perfil se multiplica por 1 − A·(v−v0)/Γ. Por
+                        defecto 0 (línea simétrica).
   --quiet               No imprimir el resumen por stdout (solo código de
                         salida).
 ```
@@ -100,7 +125,7 @@ python fit_bhf_distribution_cli.py sample.adt --reg-mode maxent
 usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--center CENTER] [--vmax VMAX]
                                    [--norm-percentile NORM_PERCENTILE]
-                                   [--variable {bhf,quad}]
+                                   [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
                                    [--shape {histograma,gaussiana,vbf,binomial}]
                                    [--vbf-components VBF_COMPONENTS]
@@ -108,8 +133,15 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--profile {Lorentziana,Voigt}]
                                    [--voigt-sigma VOIGT_SIGMA]
                                    [--delta-slope DELTA_SLOPE]
-                                   [--quad-slope QUAD_SLOPE] [--dist-2d]
-                                   [--qmin QMIN] [--qmax QMAX]
+                                   [--quad-slope QUAD_SLOPE] [--d13 D13]
+                                   [--d23 D23]
+                                   [--kernel-treatment {1er_orden,hamiltoniano}]
+                                   [--kernel-eta KERNEL_ETA]
+                                   [--source-polarized]
+                                   [--source-bhf SOURCE_BHF]
+                                   [--source-theta SOURCE_THETA]
+                                   [--absorber-theta ABSORBER_THETA]
+                                   [--dist-2d] [--qmin QMIN] [--qmax QMAX]
                                    [--nbins-quad NBINS_QUAD]
                                    [--alpha-quad ALPHA_QUAD] [--delta DELTA]
                                    [--quad QUAD] [--gamma GAMMA] [--bmin BMIN]
@@ -123,6 +155,10 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--alpha-min ALPHA_MIN]
                                    [--alpha-max ALPHA_MAX]
                                    [--alpha-count ALPHA_COUNT] [--plot]
+                                   [--edge-anchor B]
+                                   [--intensity-convention {depth,area}]
+                                   [--line-asym A]
+                                   [--sextet-pattern {alpha_fe,normos}]
                                    input
 
 Ajusta una distribucion hiperfina P(BHF)/P(ΔEQ) a un WS5 doblado.
@@ -139,9 +175,13 @@ options:
   --vmax VMAX           Velocidad maxima mm/s. Si se omite usa .JOB/.PLT o 12.
   --norm-percentile NORM_PERCENTILE
                         Percentil para normalizar cuentas dobladas.
-  --variable {bhf,quad}
+  --variable {bhf,quad,delta}
                         Variable de la distribucion: bhf → P(BHF); quad →
-                        P(ΔEQ) con BHF fijo.
+                        P(ΔEQ) con BHF fijo; delta → P(δ), distribucion de
+                        desplazamiento isomerico (paridad con METHOD=8 de
+                        NORMOS-DIST; con --fixed-bhf 0 y --quad 0 el kernel
+                        son singletes, que es el caso de NORMOS, pero tambien
+                        admite sexteto o doblete).
   --fixed-bhf FIXED_BHF
                         BHF fijo (T) del kernel cuando --variable quad (0 =
                         doblete).
@@ -162,6 +202,33 @@ options:
                         malla). 0 = clasico.
   --quad-slope QUAD_SLOPE
                         Correlacion lineal ΔEQ(H): dΔEQ/dH. 0 = clasico.
+  --d13 D13             Ratio de area lineas (1,6)/(3,4) del kernel sextete
+                        (convenio NORMOS D13; 3 = patron estandar). Solo
+                        --shape histograma.
+  --d23 D23             Ratio de area lineas (2,5)/(3,4) del kernel sextete
+                        (convenio NORMOS D23; 2 = polvo, 0-4 = textura). Solo
+                        --shape histograma.
+  --kernel-treatment {1er_orden,hamiltoniano}
+                        Física del kernel sextete: '1er_orden' clásico o
+                        'hamiltoniano' (promedio de polvo del Hamiltoniano
+                        completo; --quad pasa a ser el módulo del EFG
+                        aleatorio, análogo exacto del EXACT/QUP de NORMOS-
+                        DIST). Solo --shape histograma.
+  --kernel-eta KERNEL_ETA
+                        Asimetría η del EFG con --kernel-treatment
+                        hamiltoniano.
+  --source-polarized    Fuente POLARIZADA (paridad METHOD=4/POLAR de NORMOS-
+                        DIST): kernel de peine 36 líneas por selección de
+                        helicidad. Solo --shape histograma con --variable bhf.
+  --source-bhf SOURCE_BHF
+                        Campo hiperfino de la FUENTE (T) con --source-
+                        polarized.
+  --source-theta SOURCE_THETA
+                        Ángulo fuente-haz (grados) con --source-polarized (0 =
+                        paralelo, validado).
+  --absorber-theta ABSORBER_THETA
+                        Ángulo campo del absorbente-haz (grados) con --source-
+                        polarized (0 = alineado).
   --dist-2d             Distribucion bidimensional P(BHF, ΔEQ) regularizada.
   --qmin QMIN           ΔEQ minimo (mm/s) en modo 2D.
   --qmax QMAX           ΔEQ maximo (mm/s) en modo 2D.
@@ -198,6 +265,23 @@ options:
   --alpha-max ALPHA_MAX
   --alpha-count ALPHA_COUNT
   --plot                Guarda PNG con espectro y P(BHF)
+  --edge-anchor B       Anclaje de los extremos de la malla (BETA1/BETA2 de
+                        NORMOS-DIST): fuerza P->0 en el primer y ultimo bin. 0
+                        = sin anclaje. Util para que el histograma no apile
+                        peso espurio en el borde.
+  --intensity-convention {depth,area}
+                        Razones de intensidad entre lineas del kernel: 'depth'
+                        (profundidad, historico) o 'area' (AREA, convenio
+                        D13/D23 de NORMOS). Solo difieren si las anchuras
+                        relativas no son 1.
+  --line-asym A         Asimetria de linea por interferencia (AKS de NORMOS-
+                        SITE): el perfil se multiplica por 1 - A*(v-v0)/Gamma.
+                        0 = linea simetrica.
+  --sextet-pattern {alpha_fe,normos}
+                        Convenio de posiciones del sexteto del kernel:
+                        'alpha_fe' (patron publicado de alfa-Fe, por defecto)
+                        o 'normos' (derivado de los momentos nucleares, como
+                        NORMOS-SITE).
 ```
 </details>
 
