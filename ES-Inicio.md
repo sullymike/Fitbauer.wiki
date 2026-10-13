@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software para el ajuste y análisis de espectros Mössbauer** — cargar, doblar, simular y
-ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.0.0**.
+ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.1.2**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Departamento de Química Física, UAM*
 
@@ -23,7 +23,7 @@ reducido. Ver [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) y los
 | Ver el flujo de trabajo típico | [Flujos de usuario](ES-Flujos-de-usuario) |
 | Entender el plegado y el folding point | [Plegado](ES-Plegado) |
 | Comprobar la calibración de velocidad | [Calibración (33 T)](ES-Calibracion-33T) |
-| Ajustar distribuciones `P(BHF)` o `P(ΔEQ)` | [Distribuciones](ES-Distribuciones) |
+| Ajustar distribuciones `P(BHF)`, `P(ΔEQ)`, `P(IS)` o 2D | [Distribuciones](ES-Distribuciones) |
 | Obtener barras de error realistas | [Verosimilitud perfilada](ES-Verosimilitud-perfilada) |
 | Ajustar una serie de temperaturas | [Ajuste en serie](ES-Ajuste-en-serie) |
 | Abrir un `.JOB` de NORMOS | [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) |

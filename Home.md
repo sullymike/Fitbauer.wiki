@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software for Mössbauer spectrum fitting and analysis** — load, fold, simulate and fit
-⁵⁷Fe Mössbauer spectra. Current stable version: **v5.0.0**.
+⁵⁷Fe Mössbauer spectra. Current stable version: **v5.1.2**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Department of Physical Chemistry, UAM*
 
@@ -23,7 +23,7 @@ its reduced χ². See [NORMOS (.JOB)](NORMOS-interoperability) and the
 | See the typical workflow | [User flows](User-flows) |
 | Understand folding and the folding point | [Folding](Folding) |
 | Check the velocity calibration | [Calibration (33 T)](Calibration-33T) |
-| Fit `P(BHF)` or `P(ΔEQ)` distributions | [Distribution fitting](Distribution-fitting) |
+| Fit `P(BHF)`, `P(ΔEQ)`, `P(IS)` or 2D distributions | [Distribution fitting](Distribution-fitting) |
 | Get realistic error bars | [Profile likelihood](Profile-likelihood) |
 | Fit a whole temperature series | [Batch fitting](Batch-fitting) |
 | Open a NORMOS `.JOB` | [NORMOS (.JOB)](NORMOS-interoperability) |

@@ -2,7 +2,7 @@
 
 Fitbauer ajusta sin necesidad de display: ambos CLIs usan los mismos motores que la
 GUI (`core/`), así que los resultados son idénticos. Referencia completa con ejemplos
-en el [manual en inglés](https://github.com/sullymike/Fitbauer/blob/main/docs/manual_en/main.pdf), apéndice *Command-line tools*.
+en el [manual de usuario](https://github.com/sullymike/Fitbauer/blob/main/docs/manual/main.pdf), anexo *Herramientas de línea de comandos*.
 
 ## Ajuste discreto — `mossbauer_fit_cli.py`
 
@@ -22,10 +22,12 @@ python mossbauer_fit_cli.py --template plantilla.json --spectrum medida.adt \
 <details><summary>Todas las opciones</summary>
 
 ```text
-usage: mossbauer_fit_cli.py [-h] --template TEMPLATE --spectrum SPECTRUM
-                            [SPECTRUM ...] --out OUT [--vmax VMAX]
-                            [--bootstrap N] [--profile-likelihood]
+usage: mossbauer_fit_cli.py [-h] --template TEMPLATE
+                            --spectrum SPECTRUM [SPECTRUM ...] --out OUT
+                            [--vmax VMAX] [--bootstrap N]
+                            [--profile-likelihood]
                             [--sextet-pattern {alpha_fe,normos}]
+                            [--relax-convention {blume,normos}]
                             [--intensity-convention {depth,area}]
                             [--export-job FICHERO] [--src-frac F]
                             [--line-asym A] [--quiet]
@@ -82,6 +84,12 @@ options:
                         de los momentos nucleares, como NORMOS-SITE). Afecta
                         al sexteto discreto, al Hamiltoniano completo y al
                         kernel de distribución.
+  --relax-convention {blume,normos}
+                        Relajación de dos estados con poblaciones desiguales
+                        (relax_polarization ≠ 0): 'blume' (modelo físico, con
+                        balance detallado; por defecto) o 'normos' (lo que
+                        calcula NORMOS-SITE con BSAT/BH0, para reproducir sus
+                        ajustes). Solo difieren con polarización > 0.
   --intensity-convention {depth,area}
                         Razones int1/int2 entre líneas de una componente:
                         'depth' (profundidad, histórico) o 'area' (ÁREA, que
@@ -105,18 +113,25 @@ options:
 
 ## Ajuste de distribuciones — `fit_bhf_distribution_cli.py`
 
-Cubre los mismos modos que la GUI: `P(BHF)` y `P(ΔEQ)`, formas histograma / gaussiana
-/ VBF / binomial, regularización Tikhonov / TV / MaxEnt, kernel Voigt, correlaciones
-δ(H) y ΔEQ(H), y distribuciones 2D.
+Cubre los mismos modos que la GUI: `P(BHF)`, `P(ΔEQ)` y `P(IS)`, formas histograma /
+gaussiana / VBF / binomial (con cotas de σ para las gaussianas), regularización Tikhonov /
+TV / MaxEnt, kernel Voigt, correlaciones δ(x) y ΔEQ(x), y las tres parejas 2D (`--pair`)
+como histograma o como gaussianas bivariantes.
 
 ```bash
 python fit_bhf_distribution_cli.py muestra.ws5 --bmin 0 --bmax 50 --nbins 50 \
     --gamma 0.18 --alpha 0.01 --plot --scan-alpha
 
-# P(ΔEQ) con BHF fijo (0 = doblete); forma VBF; máxima entropía
+# P(ΔEQ) con dobletes; VBF con anchuras acotadas; máxima entropía
 python fit_bhf_distribution_cli.py muestra.adt --variable quad --bmax 3
-python fit_bhf_distribution_cli.py muestra.adt --shape vbf --vbf-components 2
+python fit_bhf_distribution_cli.py muestra.adt --shape vbf --vbf-components 2 \
+    --vbf-sigma-min 0.5 --vbf-sigma-max 3
 python fit_bhf_distribution_cli.py muestra.adt --reg-mode maxent
+
+# Binomial al estilo NORMOS (5 % de soluto, 12 vecinos); 2D P(IS, ΔEQ)
+python fit_bhf_distribution_cli.py muestra.adt --shape binomial \
+    --binomial-conc 5 --binomial-start 33 --binomial-step -2.5
+python fit_bhf_distribution_cli.py muestra.adt --dist-2d --pair delta-quad
 ```
 
 <details><summary>Todas las opciones</summary>
@@ -128,7 +143,16 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
                                    [--shape {histograma,gaussiana,vbf,binomial}]
+                                   [--binomial-conc BINOMIAL_CONC]
+                                   [--binomial-neighbors BINOMIAL_NEIGHBORS]
+                                   [--binomial-start BINOMIAL_START]
+                                   [--binomial-step BINOMIAL_STEP]
+                                   [--fit-conc]
                                    [--vbf-components VBF_COMPONENTS]
+                                   [--vbf-sigma-min VBF_SIGMA_MIN]
+                                   [--vbf-sigma-max VBF_SIGMA_MAX]
+                                   [--vbf-sigma-min-y VBF_SIGMA_MIN_Y]
+                                   [--vbf-sigma-max-y VBF_SIGMA_MAX_Y]
                                    [--reg-mode {tikhonov,tv,maxent}]
                                    [--profile {Lorentziana,Voigt}]
                                    [--voigt-sigma VOIGT_SIGMA]
@@ -141,7 +165,9 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--source-bhf SOURCE_BHF]
                                    [--source-theta SOURCE_THETA]
                                    [--absorber-theta ABSORBER_THETA]
-                                   [--dist-2d] [--qmin QMIN] [--qmax QMAX]
+                                   [--dist-2d]
+                                   [--pair {bhf-quad,delta-quad,bhf-delta}]
+                                   [--qmin QMIN] [--qmax QMAX]
                                    [--nbins-quad NBINS_QUAD]
                                    [--alpha-quad ALPHA_QUAD] [--delta DELTA]
                                    [--quad QUAD] [--gamma GAMMA] [--bmin BMIN]
@@ -161,53 +187,80 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--sextet-pattern {alpha_fe,normos}]
                                    input
 
-Ajusta una distribucion hiperfina P(BHF)/P(ΔEQ) a un WS5 doblado.
+Ajusta una distribución hiperfina P(BHF)/P(ΔEQ)/P(IS), 1D o 2D, a un espectro
+doblado.
 
 positional arguments:
-  input                 Fichero .ws5/.ADT
+  input                 Fichero .ws5/.adt (o CSV de velocidad)
 
 options:
   -h, --help            show this help message and exit
   --out-prefix OUT_PREFIX
                         Prefijo de salida; por defecto <input>_bhf
   --center CENTER       Centro interno de doblado. Si se omite usa .RES o
-                        busqueda chi2.
-  --vmax VMAX           Velocidad maxima mm/s. Si se omite usa .JOB/.PLT o 12.
+                        búsqueda χ².
+  --vmax VMAX           Velocidad máxima (mm/s). Si se omite usa .JOB/.PLT o
+                        12.
   --norm-percentile NORM_PERCENTILE
                         Percentil para normalizar cuentas dobladas.
   --variable {bhf,quad,delta}
-                        Variable de la distribucion: bhf → P(BHF); quad →
-                        P(ΔEQ) con BHF fijo; delta → P(δ), distribucion de
-                        desplazamiento isomerico (paridad con METHOD=8 de
+                        Variable de la distribución: bhf → P(BHF); quad →
+                        P(ΔEQ) con BHF fijo; delta → P(δ), distribución de
+                        desplazamiento isomérico (paridad con METHOD=8 de
                         NORMOS-DIST; con --fixed-bhf 0 y --quad 0 el kernel
-                        son singletes, que es el caso de NORMOS, pero tambien
+                        son singletes, que es el caso de NORMOS, pero también
                         admite sexteto o doblete).
   --fixed-bhf FIXED_BHF
-                        BHF fijo (T) del kernel cuando --variable quad (0 =
-                        doblete).
+                        BHF fijo (T) del kernel con --variable quad/delta o
+                        --pair delta-quad (0 = doblete).
   --shape {histograma,gaussiana,vbf,binomial}
-                        Forma de la distribucion (gaussiana = VBF con N=1 y
-                        linea Lorentziana).
+                        Forma de la distribución (gaussiana = VBF con N=1 y
+                        línea Lorentziana).
+  --binomial-conc BINOMIAL_CONC
+                        Binomial (NORMOS DISTRI=3): concentración de soluto en
+                        % (CONC). Fija salvo --fit-conc.
+  --binomial-neighbors BINOMIAL_NEIGHBORS
+                        Binomial: nº de posiciones vecinas (NORMOS usa 12).
+  --binomial-start BINOMIAL_START
+                        Binomial: valor de la variable sin vecinos de soluto
+                        (BHF/QUA/ISO de NORMOS). Por defecto --bmin.
+  --binomial-step BINOMIAL_STEP
+                        Binomial: cambio por vecino (DTB/DTQ/DTI de NORMOS).
+                        Por defecto (bmax-bmin)/vecinos.
+  --fit-conc            Binomial: ajustar también la concentración.
   --vbf-components VBF_COMPONENTS
-                        Numero de gaussianas del VBF (solo --shape vbf).
+                        Número de gaussianas del VBF (solo --shape vbf).
+  --vbf-sigma-min VBF_SIGMA_MIN
+                        Gaussiana/VBF: σ mínima común a todas las gaussianas,
+                        en unidades de la variable (eje X en 2D). 0 =
+                        automático (1e-3 en 1D, ¼ de paso de malla en 2D).
+  --vbf-sigma-max VBF_SIGMA_MAX
+                        Gaussiana/VBF: σ máxima común a todas las gaussianas
+                        (eje X en 2D). 0 = automático (anchura del rango).
+  --vbf-sigma-min-y VBF_SIGMA_MIN_Y
+                        Gaussiana/VBF 2D: σ mínima del eje Y (mm/s). 0 =
+                        automático.
+  --vbf-sigma-max-y VBF_SIGMA_MAX_Y
+                        Gaussiana/VBF 2D: σ máxima del eje Y (mm/s). 0 =
+                        automático.
   --reg-mode {tikhonov,tv,maxent}
                         Regularizador del histograma Hesse-Rübartsch.
   --profile {Lorentziana,Voigt}
-                        Perfil de linea del kernel.
+                        Perfil de línea del kernel.
   --voigt-sigma VOIGT_SIGMA
                         Anchura gaussiana instrumental (mm/s) con --profile
                         Voigt.
   --delta-slope DELTA_SLOPE
-                        Correlacion lineal δ(H): dδ/dH (mm/s por unidad de la
-                        malla). 0 = clasico.
+                        Correlación lineal δ(H): dδ/dH (mm/s por unidad de la
+                        malla). 0 = clásico.
   --quad-slope QUAD_SLOPE
-                        Correlacion lineal ΔEQ(H): dΔEQ/dH. 0 = clasico.
-  --d13 D13             Ratio de area lineas (1,6)/(3,4) del kernel sextete
-                        (convenio NORMOS D13; 3 = patron estandar). Solo
-                        --shape histograma.
-  --d23 D23             Ratio de area lineas (2,5)/(3,4) del kernel sextete
-                        (convenio NORMOS D23; 2 = polvo, 0-4 = textura). Solo
-                        --shape histograma.
+                        Correlación lineal ΔEQ(H): dΔEQ/dH. 0 = clásico.
+  --d13 D13             Razón de áreas de las líneas (1,6)/(3,4) del kernel
+                        sextete (convenio NORMOS D13; 3 = patrón estándar).
+                        Solo --shape histograma.
+  --d23 D23             Razón de áreas de las líneas (2,5)/(3,4) del kernel
+                        sextete (convenio NORMOS D23; 2 = polvo, 0-4 =
+                        textura). Solo --shape histograma.
   --kernel-treatment {1er_orden,hamiltoniano}
                         Física del kernel sextete: '1er_orden' clásico o
                         'hamiltoniano' (promedio de polvo del Hamiltoniano
@@ -229,58 +282,68 @@ options:
   --absorber-theta ABSORBER_THETA
                         Ángulo campo del absorbente-haz (grados) con --source-
                         polarized (0 = alineado).
-  --dist-2d             Distribucion bidimensional P(BHF, ΔEQ) regularizada.
-  --qmin QMIN           ΔEQ minimo (mm/s) en modo 2D.
-  --qmax QMAX           ΔEQ maximo (mm/s) en modo 2D.
+  --dist-2d             Distribución bidimensional (pareja en --pair):
+                        histograma regularizado, o con --shape gaussiana/vbf
+                        gaussianas bivariantes (A, μ, σ, ρ).
+  --pair {bhf-quad,delta-quad,bhf-delta}
+                        Pareja de variables en modo 2D: bhf-quad → P(BHF, ΔEQ)
+                        (por defecto), delta-quad → P(IS, ΔEQ), bhf-delta →
+                        P(BHF, IS). La primera usa --bmin/--bmax/--nbins y la
+                        segunda --qmin/--qmax/--nbins-quad.
+  --qmin QMIN           Mínimo de la segunda variable en modo 2D (mm/s). Por
+                        defecto −1 para ΔEQ con campo, 0 para ΔEQ sin campo,
+                        −1 para IS.
+  --qmax QMAX           Máximo de la segunda variable en modo 2D (mm/s). Por
+                        defecto 1 para ΔEQ con campo, 3 sin campo, 2 para IS.
   --nbins-quad NBINS_QUAD
-                        Bins de ΔEQ en modo 2D.
+                        Bins de la segunda variable en modo 2D.
   --alpha-quad ALPHA_QUAD
-                        Regularizacion en la direccion ΔEQ (2D); por defecto
-                        igual a --alpha.
-  --delta DELTA         CS/delta fijo. Por defecto intenta .RES o 0.
-  --quad QUAD           DeltaEQ fijo. Por defecto intenta .RES/.JOB o 0.
-  --gamma GAMMA         Gamma FWHM fija. Por defecto intenta WID de .RES o
-                        0.36.
-  --bmin BMIN           Minimo de la malla (T para bhf, mm/s para quad). Por
-                        defecto 0.
-  --bmax BMAX           Maximo de la malla (T para bhf, mm/s para quad). Por
-                        defecto 50 T / 3 mm/s.
-  --nbins NBINS         Numero de bins de la malla
-  --alpha ALPHA         Regularizacion
-  --no-fit-baseline     Fija baseline
-  --no-fit-slope        Fija slope
-  --baseline BASELINE   Baseline inicial/fijo
-  --slope SLOPE         Slope inicial/fijo
+                        Regularización en la dirección de la segunda variable
+                        (2D); por defecto igual a --alpha.
+  --delta DELTA         δ (desplazamiento isomérico) fijo. Por defecto intenta
+                        .RES o 0.
+  --quad QUAD           ΔEQ fijo. Por defecto intenta .RES/.JOB o 0.
+  --gamma GAMMA         Γ FWHM fija. Por defecto intenta WID de .RES o 0.36.
+  --bmin BMIN           Mínimo de la malla (T para bhf, mm/s para quad/delta).
+                        Por defecto 0 T / 0 mm/s / −1 mm/s.
+  --bmax BMAX           Máximo de la malla (T para bhf, mm/s para quad/delta).
+                        Por defecto 50 T / 3 mm/s / 2 mm/s.
+  --nbins NBINS         Número de bins de la malla
+  --alpha ALPHA         Regularización α
+  --no-fit-baseline     Fija la línea base
+  --no-fit-slope        Fija la pendiente
+  --baseline BASELINE   Línea base inicial/fija
+  --slope SLOPE         Pendiente inicial/fija
   --sharp-bhf SHARP_BHF
                         Añade un sextete nítido no regularizado con este BHF.
                         Repetible, p.ej. --sharp-bhf 33
   --sharp-delta SHARP_DELTA
-                        Delta de sextetes nítidos; por defecto usa --delta
+                        δ de los sextetes nítidos; por defecto usa --delta
   --sharp-quad SHARP_QUAD
-                        Quad de sextetes nítidos; por defecto usa --quad
+                        ΔEQ de los sextetes nítidos; por defecto usa --quad
   --sharp-gamma SHARP_GAMMA
-                        Gamma de sextetes nítidos; por defecto usa --gamma
-  --scan-alpha          Ademas escanea alpha para una L-curve simple
+                        Γ de los sextetes nítidos; por defecto usa --gamma
+  --scan-alpha          Además escanea α para una L-curve simple
   --alpha-min ALPHA_MIN
   --alpha-max ALPHA_MAX
   --alpha-count ALPHA_COUNT
-  --plot                Guarda PNG con espectro y P(BHF)
+  --plot                Guarda PNG con el espectro y la distribución
   --edge-anchor B       Anclaje de los extremos de la malla (BETA1/BETA2 de
-                        NORMOS-DIST): fuerza P->0 en el primer y ultimo bin. 0
-                        = sin anclaje. Util para que el histograma no apile
+                        NORMOS-DIST): fuerza P->0 en el primer y último bin. 0
+                        = sin anclaje. Útil para que el histograma no apile
                         peso espurio en el borde.
   --intensity-convention {depth,area}
-                        Razones de intensidad entre lineas del kernel: 'depth'
-                        (profundidad, historico) o 'area' (AREA, convenio
+                        Razones de intensidad entre líneas del kernel: 'depth'
+                        (profundidad, histórico) o 'area' (AREA, convenio
                         D13/D23 de NORMOS). Solo difieren si las anchuras
                         relativas no son 1.
-  --line-asym A         Asimetria de linea por interferencia (AKS de NORMOS-
-                        SITE): el perfil se multiplica por 1 - A*(v-v0)/Gamma.
-                        0 = linea simetrica.
+  --line-asym A         Asimetría de línea por interferencia (AKS de NORMOS-
+                        SITE): el perfil se multiplica por 1 - A*(v-v0)/Γ. 0 =
+                        línea simétrica.
   --sextet-pattern {alpha_fe,normos}
                         Convenio de posiciones del sexteto del kernel:
-                        'alpha_fe' (patron publicado de alfa-Fe, por defecto)
-                        o 'normos' (derivado de los momentos nucleares, como
+                        'alpha_fe' (patrón publicado de α-Fe, por defecto) o
+                        'normos' (derivado de los momentos nucleares, como
                         NORMOS-SITE).
 ```
 </details>
