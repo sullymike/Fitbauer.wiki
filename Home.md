@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software for Mössbauer spectrum fitting and analysis** — load, fold, simulate and fit
-⁵⁷Fe Mössbauer spectra. Current stable version: **v5.2.1**.
+⁵⁷Fe Mössbauer spectra. Current stable version: **v5.2.2**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Department of Physical Chemistry, UAM*
 

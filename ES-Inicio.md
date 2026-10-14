@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software para el ajuste y análisis de espectros Mössbauer** — cargar, doblar, simular y
-ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.2.1**.
+ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.2.2**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Departamento de Química Física, UAM*
 
