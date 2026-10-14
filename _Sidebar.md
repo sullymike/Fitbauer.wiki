@@ -1,4 +1,4 @@
-**[Fitbauer](Home)** v5.2.0
+**[Fitbauer](Home)** v5.2.1
 
 ### 🇬🇧 English
 **Start**
