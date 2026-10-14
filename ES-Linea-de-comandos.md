@@ -143,6 +143,10 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
                                    [--shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext}]
+                                   [--czjzek-sigma CZJZEK_SIGMA]
+                                   [--fix-czjzek-sigma]
+                                   [--czjzek-delta0 CZJZEK_DELTA0]
+                                   [--fix-czjzek-delta0]
                                    [--binomial-conc BINOMIAL_CONC]
                                    [--binomial-neighbors BINOMIAL_NEIGHBORS]
                                    [--binomial-start BINOMIAL_START]
@@ -218,6 +222,14 @@ options:
                         línea Lorentziana; czjzek/czjzek-ext = |ΔEQ| de un
                         gradiente de campo aleatorio, solo con --variable quad
                         y dobletes).
+  --czjzek-sigma CZJZEK_SIGMA
+                        Czjzek: σ inicial (mm/s). Equivale a √(STG² + DTQ²) de
+                        NORMOS-DIST.
+  --fix-czjzek-sigma    Czjzek: no ajustar σ (requiere --czjzek-sigma).
+  --czjzek-delta0 CZJZEK_DELTA0
+                        Czjzek extendido: ΔEQ₀ inicial (mm/s).
+  --fix-czjzek-delta0   Czjzek extendido: no ajustar ΔEQ₀ (requiere --czjzek-
+                        delta0).
   --binomial-conc BINOMIAL_CONC
                         Binomial (NORMOS DISTRI=3): concentración de soluto en
                         % (CONC). Fija salvo --fit-conc.

@@ -51,8 +51,11 @@ Two families are recognised automatically:
 | **NORMOS-DIST** | the points of a **grid** | P(BHF)/P(ΔEQ) panel |
 
 For DIST jobs Fitbauer translates the grid (origin and step), the shape (histogram,
-Gaussian, binomial or fixed), the δ(x) correlation and the edge anchors; the
-"crystalline" subspectra (`NXLS`) become sharp components.
+Gaussian, binomial, fixed or Czjzek), the δ(x) correlation and the edge anchors; the
+"crystalline" subspectra (`NXLS`) become sharp components. NORMOS computes each
+subspectrum at a node (origin + k·step) and Fitbauer at the centre of each bin, so
+the edges of the imported grid lie half a step outside the first and last nodes:
+the centres fall exactly on the NORMOS nodes.
 
 ## Exporting
 
@@ -124,7 +127,8 @@ as much as what was:
   «Czjzek» shape: a probe of the NORMOS-DIST binary (09.09.1993) gives exactly
   the same P ∝ ΔEQ⁴·exp(−ΔEQ²/2σ²), with **σ² = STG² + DTQ²** (exponent 4.000
   and σ to 1e-5 with DTQ from 0.06 to 0.36; independent of QUA and WID). In
-  Fitbauer σ is always fitted; the import warning gives the equivalent σ.
+  Fitbauer σ is imported as the value of the «Czjzek σ» control, fixed if the
+  `.JOB` has `STGFIT=.FALSE.`; the import warning gives the equivalent σ.
 - The Billard–Chamberod neighbour model (`METHOD=3`).
 - Several overlapping distribution blocks: Fitbauer handles one.
 - The `LAMDA` smoothing parameter. NORMOS's is absolute and Fitbauer's `alpha` is
