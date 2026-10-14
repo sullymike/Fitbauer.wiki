@@ -8,7 +8,7 @@ chapter *Distributions* and its appendices.
 
 ## Main files
 
-- `mossbauer_distribution.py`: the engine — Hesse–Rübartsch histogram (`P ≥ 0` with Tikhonov, TV or MaxEnt regularization), parametric shapes (Gaussian, VBF, binomial, fixed) and 2D distributions.
+- `mossbauer_distribution.py`: the engine — Hesse–Rübartsch histogram (`P ≥ 0` with Tikhonov, TV or MaxEnt regularization), parametric shapes (Gaussian, VBF, binomial, fixed, Czjzek) and 2D distributions.
 - `mossbauer_ws5.py`: reading/folding of `.ws5` files and Normos sidecars.
 - `mossbauer_bhf_pipeline.py`: high-level function for the web endpoint.
 - `fit_bhf_distribution_cli.py`: headless CLI; writes `.dat`, `.json` and `.png` files.
@@ -41,6 +41,18 @@ non-negative amplitude, fitted together with the distribution.
 | **VBF** (Rancourt–Ping) | sum of N Gaussians, each with its area A, centre μ and width σ | none |
 | **Binomial** (as NORMOS-DIST `DISTRI=3`) | solute-neighbour model: value without neighbours, change per neighbour, concentration | none |
 | **Fixed** | a distribution loaded from a file; only its amplitude | none |
+| **Czjzek** (`P(ΔEQ)` with doublets only) | \|ΔEQ\| of a random electric field gradient: $P \propto \Delta^4 e^{-\Delta^2/2\sigma^2}$; σ only | none |
+| **Extended Czjzek** (Le Caër–Brand) | random on top of an ordered environment ΔEQ₀: non-central χ with 5 degrees of freedom; σ and ΔEQ₀ | none |
+
+- **Czjzek.** In glasses and amorphous materials the ΔEQ distribution is usually not
+  Gaussian. If the charges around the Fe are random, the 5 independent components of the
+  field gradient are Gaussian and ΔEQ, proportional to their norm, follows a χ
+  distribution with 5 degrees of freedom: asymmetric, zero at ΔEQ = 0, mode at 2σ, mean
+  ≈ 2.13σ and a fixed relative width (≈ 0.32). The extended version adds an ordered
+  tensor of norm ΔEQ₀; with ΔEQ₀ ≫ σ it tends to a Gaussian. Doublets only see the
+  marginal of |ΔEQ| (neither η nor the sign). It accepts κδ and sharp components; the
+  report gives σ and ΔEQ₀ with their errors. To choose between Czjzek, Gaussian or
+  Histogram, compare their AIC/BIC.
 
 - **Width bounds of the Gaussians.** In the Gaussian and VBF shapes the width σ, common
   to all the Gaussians, can be bounded with **σ min / σ max** (units of the variable;
@@ -92,7 +104,7 @@ The `edge_pileup` diagnostic warns when that happens; widening the grid is the f
   grid variable, $\delta_j = \delta + \kappa_\delta\,(x_j - x_{\text{ref}})$, with
   $x_{\text{ref}}$ the centre of the grid. In `P(BHF)` they are dδ/dH and dΔEQ/dH; in
   `P(ΔEQ)` only dδ/dΔEQ exists (the Rancourt–Ping coupling); in `P(IS)` only dΔEQ/dδ.
-  0 = classical model. Histogram, VBF and binomial.
+  0 = classical model. Histogram, VBF, binomial and Czjzek.
 - **Hamiltonian kernel** (histogram `P(BHF)`): each column from the full
   magnetic + quadrupole Hamiltonian with powder average, with EFG asymmetry η — the
   analogue of NORMOS-DIST EXACT.
@@ -123,6 +135,30 @@ them and, at each step, the distribution is re-solved exactly (VARPRO scheme).
 
 Each overlay has a check that hides it; the choice is remembered.
 
+## Data and reports
+
+- **File → Export distribution…** (or **Save data…** in the P(x) or 2D map dialog) saves
+  the distribution as tab-separated text: variable, normalised P, σ of P, weight and,
+  with κ slopes, the δ(x)/ΔEQ(x) curve with its σ; in 2D, one row per cell. The header
+  (`#`) summarises shape, α, χ², ν, reduced χ², AIC, BIC and the globals with their σ.
+- **Save fit…** exports velocity, data, the distribution model and the residual, with the
+  same P table at the end.
+- In distribution mode the **report** (full and short, Markdown and PDF) holds the setup,
+  the goodness of fit (N, χ², k, ν, reduced χ², AIC and BIC —same definition as the
+  discrete fit, to compare models on the same spectrum—, RMS, lag-1 autocorrelation and
+  runs test of the residual), the globals with their σ, the distribution, the sharp
+  components and the warnings (e.g. weight piled up at the grid edge). The PDF adds the
+  P(x) plot or the 2D map.
+- **Correlations.** The "Status and parameters" panel shows the correlation matrix as a
+  colour table (red positive, blue negative, stronger the larger |r|; bold if
+  |r| ≥ 0.95) between the refined globals (δ, ΔEQ, Γ, κ) and the **mean and width of
+  P**. The report carries the same matrix and the PDF its heat map. This tells whether
+  the width of the distribution is trading off against Γ in that fit. They are computed with P refitted: the part due to
+  the globals (sensitivity of the moments of P to each global, by central differences)
+  plus the internal one (Monte Carlo replicas of the histogram or covariance of the shape
+  parameters). The mean and width of P thus carry an error that includes that of the
+  globals.
+
 ## Warnings of the distribution panel
 
 The panel warns, with a link to the help, about combinations that fit well but do not
@@ -130,6 +166,10 @@ mean what they seem:
 
 - **P(IS) with free Γ**: a distribution of isomer shifts broadens every line equally and
   is confused with Γ. Fix Γ to the instrumental width.
+- **P(ΔEQ) with doublets and free Γ**: P(ΔEQ) broadens both lines of the doublet just
+  like Γ (in synthetic spectra, σ–Γ correlation of −0.90 to −0.95 and a σ error about
+  3 times larger). Fix Γ here too. P(BHF) does not need it: the field broadens the outer
+  lines about 6 times more than the inner ones, so Γ separates.
 - **P(ΔEQ) with fixed-field sextets**: the first-order kernel is valid only when ΔEQ is
   small compared to the magnetic splitting.
 - **P(IS, ΔEQ) with doublets**: the spectrum only sees the distribution of each line,
@@ -153,6 +193,8 @@ python3 fit_bhf_distribution_cli.py sample.adt --shape vbf --vbf-components 2 \
   --vbf-sigma-min 0.5 --vbf-sigma-max 3
 python3 fit_bhf_distribution_cli.py sample.adt --shape binomial \
   --binomial-conc 5 --binomial-start 33 --binomial-step -2.5
+# Czjzek P(ΔEQ) (pure or extended) for a glass:
+python3 fit_bhf_distribution_cli.py sample.adt --variable quad --bmax 3 --shape czjzek-ext
 
 # Histogram regularizer: tikhonov (default), tv, maxent:
 python3 fit_bhf_distribution_cli.py sample.adt --reg-mode maxent

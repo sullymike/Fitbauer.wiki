@@ -142,7 +142,7 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--norm-percentile NORM_PERCENTILE]
                                    [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
-                                   [--shape {histograma,gaussiana,vbf,binomial}]
+                                   [--shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext}]
                                    [--binomial-conc BINOMIAL_CONC]
                                    [--binomial-neighbors BINOMIAL_NEIGHBORS]
                                    [--binomial-start BINOMIAL_START]
@@ -213,9 +213,11 @@ options:
   --fixed-bhf FIXED_BHF
                         BHF fijo (T) del kernel con --variable quad/delta o
                         --pair delta-quad (0 = doblete).
-  --shape {histograma,gaussiana,vbf,binomial}
+  --shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext}
                         Forma de la distribución (gaussiana = VBF con N=1 y
-                        línea Lorentziana).
+                        línea Lorentziana; czjzek/czjzek-ext = |ΔEQ| de un
+                        gradiente de campo aleatorio, solo con --variable quad
+                        y dobletes).
   --binomial-conc BINOMIAL_CONC
                         Binomial (NORMOS DISTRI=3): concentración de soluto en
                         % (CONC). Fija salvo --fit-conc.

@@ -8,7 +8,7 @@ capítulo *Distribuciones* y sus anexos.
 
 ## Archivos principales
 
-- `mossbauer_distribution.py`: el motor — histograma Hesse–Rübartsch (`P ≥ 0` con regularización Tikhonov, TV o MaxEnt), formas paramétricas (gaussiana, VBF, binomial, fija) y distribuciones 2D.
+- `mossbauer_distribution.py`: el motor — histograma Hesse–Rübartsch (`P ≥ 0` con regularización Tikhonov, TV o MaxEnt), formas paramétricas (gaussiana, VBF, binomial, fija, Czjzek) y distribuciones 2D.
 - `mossbauer_ws5.py`: lectura/doblado de `.ws5` y sidecars Normos.
 - `mossbauer_bhf_pipeline.py`: función de alto nivel para el endpoint web.
 - `fit_bhf_distribution_cli.py`: CLI sin interfaz; escribe ficheros `.dat`, `.json` y `.png`.
@@ -41,6 +41,17 @@ amplitud libre no negativa, ajustada junto a la distribución.
 | **VBF** (Rancourt–Ping) | suma de N gaussianas, cada una con su área A, centro μ y anchura σ | ninguna |
 | **Binomial** (como `DISTRI=3` de NORMOS-DIST) | modelo de vecinos de soluto: valor sin vecinos, cambio por vecino, concentración | ninguna |
 | **Fija** | una distribución cargada de fichero; solo su amplitud | ninguna |
+| **Czjzek** (solo `P(ΔEQ)` con dobletes) | \|ΔEQ\| de un gradiente de campo aleatorio: $P \propto \Delta^4 e^{-\Delta^2/2\sigma^2}$; solo σ | ninguna |
+| **Czjzek extendido** (Le Caër–Brand) | aleatorio sobre un entorno ordenado ΔEQ₀: χ no central de 5 grados de libertad; σ y ΔEQ₀ | ninguna |
+
+- **Czjzek.** En vidrios y amorfos la distribución de ΔEQ no suele ser gaussiana. Si las
+  cargas en torno al Fe están al azar, las 5 componentes independientes del gradiente de
+  campo son gaussianas y ΔEQ, proporcional a su norma, sigue una χ de 5 grados de
+  libertad: asimétrica, cero en ΔEQ = 0, moda en 2σ, media ≈ 2.13σ y anchura relativa
+  fija (≈ 0.32). La versión extendida añade un tensor ordenado de norma ΔEQ₀; con
+  ΔEQ₀ ≫ σ tiende a una gaussiana. Los dobletes solo ven la marginal de |ΔEQ| (ni η ni
+  el signo). Admite κδ y nítidos; el informe da σ y ΔEQ₀ con su error. Para decidir
+  entre Czjzek, Gaussiana o Histograma, compara su AIC/BIC.
 
 - **Cotas de la anchura de las gaussianas.** En Gaussiana y VBF la anchura σ, común a
   todas las gaussianas, se puede acotar con **σ mín / σ máx** (unidades de la variable;
@@ -92,7 +103,7 @@ la malla. El diagnóstico `edge_pileup` avisa cuando ocurre; ampliar la malla es
   con la variable de la malla, $\delta_j = \delta + \kappa_\delta\,(x_j - x_{\text{ref}})$,
   con $x_{\text{ref}}$ el centro de la malla. En `P(BHF)` son dδ/dH y dΔEQ/dH; en
   `P(ΔEQ)` solo existe dδ/dΔEQ (el acoplamiento de Rancourt–Ping); en `P(IS)` solo
-  dΔEQ/dδ. 0 = modelo clásico. Histograma, VBF y binomial.
+  dΔEQ/dδ. 0 = modelo clásico. Histograma, VBF, binomial y Czjzek.
 - **Núcleo hamiltoniano** (histograma `P(BHF)`): cada columna sale del Hamiltoniano
   magnético + cuadrupolar completo con promedio de polvo, con asimetría η del EFG — el
   análogo de EXACT de NORMOS-DIST.
@@ -123,6 +134,30 @@ y, en cada paso, la distribución se resuelve de nuevo de forma exacta (esquema 
 
 Cada superposición tiene una casilla que la oculta; la elección se recuerda.
 
+## Datos e informes
+
+- **Archivo → Exportar distribución…** (o **Guardar datos…** en el diálogo de P(x) o del
+  mapa 2D) guarda la distribución en texto tabulado: variable, P normalizada, σ de P,
+  peso y, con pendientes κ, la curva δ(x)/ΔEQ(x) con su σ; en 2D, una fila por celda.
+  La cabecera (`#`) resume forma, α, χ², ν, χ²ᵣ, AIC, BIC y los globales con su σ.
+- **Guardar ajuste…** exporta velocidad, datos, modelo de la distribución y residuo, con
+  la misma tabla de P al final.
+- El **informe** (completo y reducido, Markdown y PDF) recoge en modo distribución el
+  montaje, la bondad del ajuste (N, χ², k, ν, χ²ᵣ, AIC y BIC —misma definición que el
+  ajuste discreto, para comparar modelos sobre el mismo espectro—, RMS, autocorrelación
+  lag-1 y test de rachas del residuo), los globales con su σ, la distribución, los
+  nítidos y los avisos (p. ej. peso acumulado en el borde de la malla). El PDF añade la
+  figura de P(x) o el mapa 2D.
+- **Correlaciones.** El panel «Estado y parámetros» muestra la matriz de correlación
+  como tabla de colores (rojo positiva, azul negativa, más intenso cuanto mayor |r|;
+  negrita si |r| ≥ 0.95) entre los globales refinados (δ, ΔEQ, Γ, κ) y la **media y la
+  anchura de P**. El informe lleva la misma matriz y el PDF, su mapa de calor. Es lo que
+  dice si la anchura de la distribución se está compensando con Γ en ese ajuste. Se calculan con P reajustada: la parte de los
+  globales (sensibilidad de los momentos de P a cada global, por diferencias centradas)
+  más la interna (réplicas Monte Carlo del histograma o covarianza de los parámetros de
+  la forma). La media y la anchura de P llevan así un error que incluye el de los
+  globales.
+
 ## Avisos del panel de distribución
 
 El panel avisa, con un enlace a la ayuda, de combinaciones que ajustan bien pero no
@@ -130,6 +165,10 @@ significan lo que parece:
 
 - **P(IS) con Γ libre**: una distribución de desplazamientos isoméricos ensancha todas
   las líneas por igual y se confunde con Γ. Fije Γ a la anchura instrumental.
+- **P(ΔEQ) con dobletes y Γ libre**: P(ΔEQ) ensancha las dos líneas del doblete igual
+  que Γ (en sintéticos, correlación σ–Γ de −0.90 a −0.95 y error de σ unas 3 veces
+  mayor). Fije también aquí Γ. En P(BHF) no hace falta: el campo ensancha las líneas
+  externas unas 6 veces más que las internas y Γ se separa.
 - **P(ΔEQ) con sextetes de campo fijo**: el núcleo de primer orden solo vale si ΔEQ es
   pequeño frente al desdoblamiento magnético.
 - **P(IS, ΔEQ) con dobletes**: el espectro solo ve la distribución de cada línea, así que
@@ -153,6 +192,8 @@ python3 fit_bhf_distribution_cli.py muestra.adt --shape vbf --vbf-components 2 \
   --vbf-sigma-min 0.5 --vbf-sigma-max 3
 python3 fit_bhf_distribution_cli.py muestra.adt --shape binomial \
   --binomial-conc 5 --binomial-start 33 --binomial-step -2.5
+# P(ΔEQ) de Czjzek (puro o extendido) para un vidrio:
+python3 fit_bhf_distribution_cli.py muestra.adt --variable quad --bmax 3 --shape czjzek-ext
 
 # Regularizador del histograma: tikhonov (defecto), tv, maxent:
 python3 fit_bhf_distribution_cli.py muestra.adt --reg-mode maxent
