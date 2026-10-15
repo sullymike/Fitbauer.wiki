@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software for Mössbauer spectrum fitting and analysis** — load, fold, simulate and fit
-⁵⁷Fe Mössbauer spectra. Current stable version: **v5.2.2**.
+⁵⁷Fe Mössbauer spectra. Current stable version: **v5.2.3**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Department of Physical Chemistry, UAM*
 
@@ -10,9 +10,9 @@
 <img src="https://raw.githubusercontent.com/sullymike/Fitbauer/main/docs/img/captura-pantalla-principal.png" alt="Fitbauer main window" width="820">
 
 Fitbauer reproduces **NORMOS** and reads and writes its `.JOB` files. The physics
-has been contrasted on 411 synthetic spectra and on 564 real fits made with the
-original program: in 355 of 503 comparable jobs (71 %) it matches or improves on
-its reduced χ². See [NORMOS (.JOB)](NORMOS-interoperability) and the
+has been contrasted on 411 synthetic spectra and on 216 real jobs that NORMOS
+fitted well (reduced χ² ≤ 2): starting from NORMOS's solution, Fitbauer reaches
+the same or a lower χ² in 211 of them. See [NORMOS (.JOB)](NORMOS-interoperability) and the
 [validation reports](https://github.com/sullymike/Fitbauer/blob/main/validacion/informe).
 
 ## Where to start

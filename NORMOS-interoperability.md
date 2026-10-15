@@ -51,7 +51,7 @@ Two families are recognised automatically:
 | **NORMOS-DIST** | the points of a **grid** | P(BHF)/P(ΔEQ) panel |
 
 For DIST jobs Fitbauer translates the grid (origin and step), the shape (histogram,
-Gaussian, binomial, fixed or Czjzek), the δ(x) correlation and the edge anchors; the
+Gaussian, binomial, fixed, Czjzek or Le Caër), the δ(x) correlation and the edge anchors; the
 "crystalline" subspectra (`NXLS`) become sharp components. NORMOS computes each
 subspectrum at a node (origin + k·step) and Fitbauer at the centre of each bin, so
 the edges of the imported grid lie half a step outside the first and last nodes:
@@ -115,6 +115,20 @@ The pairs sum to `2·IPFA+1`, so the symmetry axis falls at `⌊PFP⌋ + 0.5`. I
 in `core.normos_job.punto_de_doblado_normos()`, and taking it into account is what
 makes its fits reproducible.
 
+### Sign of VMAX
+
+In NORMOS a negative `VMAX` reverses the spectrum, and Fitbauer does the same
+(reversed velocity axis); the importer keeps the sign and warns. It used to take
+the absolute value, so those jobs opened mirrored, with δ of the wrong sign.
+
+### Ising relaxation (`IRELAX`)
+
+A subspectrum with `IRELAX(i)=.TRUE.` is imported as a **Blume–Tjon** component:
+`OME` (MHz) = 2ν, the polarization is `P = BHF/BSAT` (the 1994 demo calls it
+`BH0`) and the external field `BEXT` goes to «External field BEXT». The
+equivalences are validated against the SITE binary. With `P > 0` NORMOS uses its
+own rate convention, available in Fit ▸ Advanced fit options ▸ Conventions.
+
 ---
 
 ## What is not carried over
@@ -122,13 +136,23 @@ makes its fits reproducible.
 The importer warns about each of these, because what was **not** translated matters
 as much as what was:
 
-- NORMOS's Czjzek outside the quadrupole (`DISTRI=4` with `METHOD` ≠ 6), which
-  is imported as a histogram. With `METHOD=6` it is carried over, to the
+- `DISTRI=4` (Czjzek and Le Caër) **is** carried over. With `METHOD=7` it goes to
+  the «Le Caër» shape: the same random EFG in sextets in a field, grid on the signed
+  e²qQ/2 and the same σ; NORMOS reads those subspectra (Blaes powder spectra) from a
+  spline file and Fitbauer computes them with the exact Hamiltonian. As the field is
+  in that file and not in the `.JOB`, without `BHF` 33 T is set and a warning given. With `METHOD=6` it is carried over, to the
   «Czjzek» shape: a probe of the NORMOS-DIST binary (09.09.1993) gives exactly
   the same P ∝ ΔEQ⁴·exp(−ΔEQ²/2σ²), with **σ² = STG² + DTQ²** (exponent 4.000
   and σ to 1e-5 with DTQ from 0.06 to 0.36; independent of QUA and WID). In
   Fitbauer σ is imported as the value of the «Czjzek σ» control, fixed if the
   `.JOB` has `STGFIT=.FALSE.`; the import warning gives the equivalent σ.
+- The width of the Gaussian (`DISTRI=2`) is not STG. According to the
+  WinNormos manual (§2.3.2) and the source (`distcalf.for`, `distlstf.for`), in
+  the Gaussian and in the Czjzek and Le Caër shapes NORMOS broadens STG
+  with the step so that P is never narrower than a bin: the real σ, the one
+  Fitbauer fits, is **√(STG² + DTB²)** (or DTQ, DTI). Checked on bank J1 (DTB =
+  1 T): fitted σ 1.801/3.163/5.112 T against √(STG²+1) = 1.803/3.162/5.099 T.
+  The import warning gives the equivalent value.
 - The Billard–Chamberod neighbour model (`METHOD=3`).
 - Several overlapping distribution blocks: Fitbauer handles one.
 - The `LAMDA` smoothing parameter. NORMOS's is absolute and Fitbauer's `alpha` is
@@ -161,9 +185,11 @@ python mossbauer_fit_cli.py --template model.json --spectrum measurement.ws5 \
 ## Validation
 
 The equivalence with NORMOS is not a statement of intent: it is measured on two
-independent benchmarks —411 synthetic spectra and 564 real fits made with the
-original program— with the full reports in
+independent benchmarks, 411 synthetic spectra and 407 real jobs made with the
+original program. Of the real ones only the 216 where NORMOS fitted well (reduced
+χ² ≤ 2) and both programs see the same spectrum count: starting from NORMOS's
+solution, Fitbauer reaches the same or a lower χ² in 211 of them, and the
+parameters agree to a median of 0.0014 mm/s in δ and 0.016 T in BHF. The real
+jobs are not distributed (they are laboratory data); the synthetic bank and the
+full reports are in
 [`validacion/informe/`](https://github.com/sullymike/Fitbauer/tree/main/validacion/informe).
-
-In 355 of 503 comparable jobs (71 %) Fitbauer matches or improves on NORMOS's
-reduced χ².

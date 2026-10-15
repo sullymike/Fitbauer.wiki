@@ -1,7 +1,7 @@
 # Fitbauer
 
 **Software para el ajuste y análisis de espectros Mössbauer** — cargar, doblar, simular y
-ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.2.2**.
+ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.2.3**.
 
 *Jorge Sánchez Marcos · Nieves Menéndez González — Departamento de Química Física, UAM*
 
@@ -10,9 +10,9 @@ ajustar espectros Mössbauer de ⁵⁷Fe. Versión estable actual: **v5.2.2**.
 <img src="https://raw.githubusercontent.com/sullymike/Fitbauer/main/docs/img/captura-pantalla-principal.png" alt="Ventana principal de Fitbauer" width="820">
 
 Fitbauer reproduce **NORMOS** y lee y escribe sus ficheros `.JOB`. La física se ha
-contrastado sobre 411 espectros sintéticos y sobre 564 ajustes reales hechos con el
-programa original: en 355 de 503 trabajos comparables (71 %) iguala o mejora su χ²
-reducido. Ver [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) y los
+contrastado sobre 411 espectros sintéticos y sobre 216 trabajos reales que NORMOS
+ajustó bien (χ² reducido ≤ 2): partiendo de la solución de NORMOS, Fitbauer llega
+al mismo χ² o a uno menor en 211 de ellos. Ver [NORMOS (.JOB)](ES-NORMOS-interoperabilidad) y los
 [informes de validación](https://github.com/sullymike/Fitbauer/blob/main/validacion/informe).
 
 ## Por dónde empezar

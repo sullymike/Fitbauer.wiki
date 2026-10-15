@@ -53,7 +53,7 @@ Se reconocen solas dos familias:
 | **NORMOS-DIST** | los puntos de una **malla** | panel P(BHF)/P(ΔEQ) |
 
 En los de DIST se traduce la malla (origen y paso), la forma (histograma,
-gaussiana, binomial, fija o Czjzek), la correlación δ(x) y los anclajes de borde;
+gaussiana, binomial, fija, Czjzek o Le Caër), la correlación δ(x) y los anclajes de borde;
 los subespectros «cristalinos» (`NXLS`) pasan a ser componentes nítidos. NORMOS
 calcula cada subespectro en un nodo (origen + k·paso) y Fitbauer en el centro de
 cada bin, así que los bordes de la malla importada quedan medio paso por fuera
@@ -117,6 +117,21 @@ Los pares suman `2·IPFA+1`, así que el eje de simetría cae en `⌊PFP⌋ + 0,
 en `core.normos_job.punto_de_doblado_normos()`, y tenerlo en cuenta es lo que
 permite reproducir sus ajustes.
 
+### Signo de VMAX
+
+En NORMOS un `VMAX` negativo invierte el espectro, y Fitbauer hace lo mismo (eje de
+velocidad invertido); el importador conserva el signo y avisa. Hasta ahora tomaba
+su valor absoluto y esos trabajos se abrían reflejados, con δ de signo cambiado.
+
+### Relajación de Ising (`IRELAX`)
+
+Un subespectro con `IRELAX(i)=.TRUE.` se importa como componente **Blume–Tjon**:
+`OME` (MHz) = 2ν, la polarización es `P = BHF/BSAT` (el demo de 1994 la llama
+`BH0`) y el campo externo `BEXT` pasa a «Campo externo BEXT». Las equivalencias
+están validadas contra el binario de SITE. Con `P > 0` NORMOS usa su propio
+convenio de tasas, disponible en Ajuste ▸ Opciones avanzadas de ajuste ▸
+Convenios.
+
 ---
 
 ## Lo que no se traslada
@@ -124,13 +139,23 @@ permite reproducir sus ajustes.
 El importador avisa de cada uno de estos puntos, porque lo que **no** se ha
 traducido importa tanto como lo que sí:
 
-- El Czjzek de NORMOS fuera del cuadrupolo (`DISTRI=4` con `METHOD` ≠ 6), que
-  se importa como histograma. Con `METHOD=6` sí se traslada, a la forma
+- `DISTRI=4` (Czjzek y Le Caër) **sí** se traslada. Con `METHOD=7` va a la forma
+  «Le Caër»: el mismo EFG aleatorio en sextetes con campo, malla en e²qQ/2 con signo
+  y la misma σ; NORMOS lee esos subespectros (espectros de polvo de Blaes) de un
+  fichero spline y Fitbauer los calcula con el Hamiltoniano exacto. Como el campo va
+  en ese fichero y no en el `.JOB`, sin `BHF` se pone 33 T y se avisa. Con `METHOD=6` va a la forma
   «Czjzek»: una sonda del binario de NORMOS-DIST (09.09.1993) da exactamente la
   misma P ∝ ΔEQ⁴·exp(−ΔEQ²/2σ²), con **σ² = STG² + DTQ²** (exponente 4.000 y σ
   al 1e-5 con DTQ de 0.06 a 0.36; no depende de QUA ni de WID). En Fitbauer σ
   se importa como valor del control «σ Czjzek», fijo si el `.JOB` trae
   `STGFIT=.FALSE.`; el aviso de importación da el σ equivalente.
+- La anchura de la gaussiana (`DISTRI=2`) no es STG. Según el manual de
+  WinNormos (§2.3.2) y el fuente (`distcalf.for`, `distlstf.for`), en la gaussiana
+  y en las de Czjzek y Le Caër NORMOS ensancha STG con
+  el paso para que P no sea más estrecha que un bin: la σ real, la que ajusta
+  Fitbauer, es **√(STG² + DTB²)** (o DTQ, DTI). Comprobado en el banco J1 (DTB =
+  1 T): σ ajustada 1.801/3.163/5.112 T frente a √(STG²+1) = 1.803/3.162/5.099 T.
+  El aviso de importación da el valor equivalente.
 - El modelo de vecinos de Billard–Chamberod (`METHOD=3`).
 - Varios bloques de distribución solapados: Fitbauer maneja uno.
 - El parámetro de suavizado `LAMDA`. El de NORMOS es absoluto y el `alpha` de
@@ -163,9 +188,11 @@ python mossbauer_fit_cli.py --template modelo.json --spectrum medida.ws5 \
 ## Validación
 
 La equivalencia con NORMOS no es una afirmación de intenciones: está medida sobre
-dos bancos independientes —411 espectros sintéticos y 564 ajustes reales hechos con
-el programa original—, con los informes completos en
+dos bancos independientes, 411 espectros sintéticos y 407 trabajos reales hechos
+con el programa original. De los reales solo cuentan los 216 en que NORMOS ajustó
+bien (χ² reducido ≤ 2) y los dos programas ven el mismo espectro: partiendo de la
+solución de NORMOS, Fitbauer llega al mismo χ² o a uno menor en 211 de ellos, y los
+parámetros coinciden en mediana a 0.0014 mm/s en δ y 0.016 T en BHF. Los trabajos
+reales no se distribuyen (son datos de laboratorio); el banco sintético y los
+informes completos están en
 [`validacion/informe/`](https://github.com/sullymike/Fitbauer/tree/main/validacion/informe).
-
-En 355 de 503 trabajos comparables (71 %) Fitbauer iguala o mejora el χ² reducido
-de NORMOS.

@@ -142,7 +142,7 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--norm-percentile NORM_PERCENTILE]
                                    [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
-                                   [--shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext}]
+                                   [--shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext,lecaer}]
                                    [--czjzek-sigma CZJZEK_SIGMA]
                                    [--fix-czjzek-sigma]
                                    [--czjzek-delta0 CZJZEK_DELTA0]
@@ -217,11 +217,13 @@ options:
   --fixed-bhf FIXED_BHF
                         BHF fijo (T) del kernel con --variable quad/delta o
                         --pair delta-quad (0 = doblete).
-  --shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext}
+  --shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext,lecaer}
                         Forma de la distribución (gaussiana = VBF con N=1 y
                         línea Lorentziana; czjzek/czjzek-ext = |ΔEQ| de un
                         gradiente de campo aleatorio, solo con --variable quad
-                        y dobletes).
+                        y dobletes; lecaer = el mismo EFG en sextetes con
+                        campo, DISTRI=4 + METHOD=7 de NORMOS: --variable quad
+                        con --fixed-bhf > 0, malla en e²qQ/2 con signo).
   --czjzek-sigma CZJZEK_SIGMA
                         Czjzek: σ inicial (mm/s). Equivale a √(STG² + DTQ²) de
                         NORMOS-DIST.
