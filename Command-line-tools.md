@@ -17,20 +17,34 @@ python mossbauer_fit_cli.py --template template.json \
 # Monte Carlo errors and asymmetric profile-likelihood intervals
 python mossbauer_fit_cli.py --template template.json --spectrum sample.adt \
     --out sample.fit.json --bootstrap 200 --profile-likelihood
+
+# A series: chained starts, metadata from the file name, one table
+python mossbauer_fit_cli.py --template template.json --spectrum T*.adt \
+    --out series.batch.json --chain previous --meta-regex '(?P<v>[0-9]+)K' \
+    --table series.tsv
 ```
+
+Every result carries the fit diagnosis. For many fits driven by another program,
+`--serve` keeps one process alive: see [CLI as a server](CLI-server).
 
 <details><summary>Full options</summary>
 
 ```text
-usage: mossbauer_fit_cli.py [-h] --template TEMPLATE
-                            --spectrum SPECTRUM [SPECTRUM ...] --out OUT
-                            [--vmax VMAX] [--bootstrap N]
+usage: mossbauer_fit_cli.py [-h] [--serve] [--template TEMPLATE]
+                            [--spectrum SPECTRUM [SPECTRUM ...]] [--out OUT]
+                            [--chain {previous,template}] [--stop-on-bad]
+                            [--meta-regex REGEX] [--series SERIE.json]
+                            [--table TABLA.tsv] [--vmax VMAX] [--bootstrap N]
                             [--profile-likelihood]
-                            [--sextet-pattern {alpha_fe,normos}]
+                            [--sextet-pattern {alpha_fe,legacy,normos}]
                             [--relax-convention {blume,normos}]
                             [--intensity-convention {depth,area}]
+                            [--strategy {local,explore}] [--no-soft-bounds]
                             [--export-job FICHERO] [--src-frac F]
-                            [--line-asym A] [--quiet]
+                            [--line-asym A]
+                            [--fold {fold,single_sweep,two_branches}]
+                            [--reverse-velocity] [--instrument NOMBRE]
+                            [--instruments-dir DIR] [--quiet]
 
 Ajuste Mössbauer desde línea de comandos: una plantilla + espectros → ficheros de resultado.
 
@@ -56,6 +70,16 @@ por fichero::
 
     python mossbauer_fit_cli.py --template T.json         --spectrum serie_010K.adt serie_050K.adt serie_100K.adt         --out serie.batch.json
 
+Equipo (opcional): con ``--instrument NOMBRE`` se usan las correcciones de
+lectura, la forma de onda y el plegado del equipo guardado desde la GUI
+(Archivo ▸ Importar… / Equipos y calibraciones…) y, para cada espectro, la
+calibración del equipo vigente en su fecha de medida (incompatible con
+``--vmax``). Con ``--instrument auto`` el equipo es el que reconoce el
+(primer) espectro por su nombre o su cabecera. Sin ``--instrument`` todo
+funciona como siempre::
+
+    python mossbauer_fit_cli.py --template T.json --instrument "Lab B"         --spectrum enero.dat junio.dat --out serie.batch.json
+
 El proceso es completamente headless: no necesita ningún display ni Tk. Se
 apoya en ``core.session.HeadlessSession`` (la misma numérica que usa la GUI
 a través de ``core.fit_engine``).
@@ -67,23 +91,46 @@ pidieron, ``bootstrap`` y ``profile_likelihood``.
 
 options:
   -h, --help            show this help message and exit
+  --serve               Modo servidor: lee una petición JSON por línea de la
+                        entrada estándar y escribe una respuesta JSON por
+                        línea en la salida estándar (ver
+                        docs/servidor_cli.md). Sin
+                        --template/--spectrum/--out.
   --template TEMPLATE   Fichero .json de sesión que sirve como plantilla.
   --spectrum SPECTRUM [SPECTRUM ...]
-                        Espectro(s) .ws5 o .adt a ajustar. Con varios, serie
-                        con warm-start secuencial y un único JSON de salida.
+                        Espectro(s) a ajustar: cuentas por canal (.ws5, .adt,
+                        texto) o un fichero con su propio eje de velocidad
+                        (velocidad–cuentas, p. ej. .fld de Moessfit; se usa
+                        tal cual, sin doblar ni Vmax). Con varios, serie con
+                        warm-start secuencial y un único JSON de salida.
   --out OUT             Fichero .json donde escribir el resultado.
+  --chain {previous,template}
+                        Serie: cada ajuste parte del anterior aceptado
+                        (previous, por defecto) o todos de la plantilla
+                        (template).
+  --stop-on-bad         Serie: parar en el primer ajuste que falle o salga ✗;
+                        los siguientes quedan pendientes.
+  --meta-regex REGEX    Serie: metadato (temperatura, campo…) sacado del
+                        nombre, p. ej. '(?P<v>\d+(?:\.\d+)?)\s*K'.
+  --series SERIE.json   Serie: además, la serie para reabrirla en la GUI
+                        (Herramientas → Ajuste en serie → Abrir serie...).
+  --table TABLA.tsv     Serie: además, la tabla de resultados (TSV) con
+                        diagnóstico y áreas relativas.
   --vmax VMAX           Sobrescribe vmax (mm/s) — útil si la calibración
                         varía.
   --bootstrap N         Errores por remuestreo Monte Carlo con N réplicas
                         (solo con un espectro).
   --profile-likelihood  Intervalos asimétricos 1σ/2σ por verosimilitud
                         perfilada (solo con un espectro).
-  --sextet-pattern {alpha_fe,normos}
-                        Convenio de posiciones del sexteto: 'alpha_fe' (patrón
-                        publicado de α-Fe, por defecto) o 'normos' (derivado
-                        de los momentos nucleares, como NORMOS-SITE). Afecta
-                        al sexteto discreto, al Hamiltoniano completo y al
-                        kernel de distribución.
+  --sextet-pattern {alpha_fe,legacy,normos}
+                        Patrón de posiciones del sexteto: 'normos' (derivado
+                        de los momentos nucleares, como NORMOS-SITE; por
+                        defecto) o 'legacy' (el histórico de Fitbauer hasta la
+                        v5.2.4; 'alpha_fe' es su alias). Afecta al sexteto
+                        discreto, al Hamiltoniano completo y al kernel de
+                        distribución. Una Vmax calibrada antes de la v5.2.5 se
+                        usa con 'legacy' o, con el patrón por defecto,
+                        multiplicada por 0.999623.
   --relax-convention {blume,normos}
                         Relajación de dos estados con poblaciones desiguales
                         (relax_polarization ≠ 0): 'blume' (modelo físico, con
@@ -95,7 +142,23 @@ options:
                         'depth' (profundidad, histórico) o 'area' (ÁREA, que
                         es lo que son físicamente las probabilidades 3:2:1 y
                         lo que significan D13/D23 en NORMOS). Solo difieren si
-                        las anchuras relativas no son 1.
+                        las anchuras relativas no son 1. Sin la bandera, la de
+                        la plantilla (un .JOB de NORMOS trae 'area'; una
+                        plantilla sin dato, 'depth').
+  --strategy {local,explore}
+                        'local': un único punto de partida, los valores de la
+                        plantilla, sin arranques desplazados al azar ni pasada
+                        global automática (como la estrategia Local de la
+                        GUI); si un parámetro acaba en su cota blanda
+                        (profundidad 0.30), se reajusta desde esa solución con
+                        la cota dura y se anota en bound_releases, no como
+                        otro arranque. 'explore': multiarranque. Sin la
+                        bandera manda la plantilla (fit_strategy) y, si no lo
+                        dice, 'explore'.
+  --no-soft-bounds      Sin cotas blandas: el ajuste usa desde el principio
+                        las cotas duras (profundidad hasta 1, en vez de
+                        trabajar en 0–0.30 y soltarla si se queda pegada).
+                        Igual que "soft_bounds": false en la plantilla.
   --export-job FICHERO  Escribe el modelo ajustado como fichero .JOB de
                         NORMOS-SITE (para comparar en NORMOS o compartir la
                         configuración). No ejecuta NORMOS.
@@ -106,6 +169,23 @@ options:
   --line-asym A         Asimetría de línea por interferencia (AKS de NORMOS-
                         SITE): el perfil se multiplica por 1 − A·(v−v0)/Γ. Por
                         defecto 0 (línea simétrica).
+  --fold {fold,single_sweep,two_branches}
+                        Plegado de las cuentas por canal (drive triangular):
+                        'fold' (doblar; por defecto), 'single_sweep' (ya
+                        doblado o un solo barrido: v lineal de −Vmax a +Vmax)
+                        o 'two_branches' (espectro crudo sin doblar, cada
+                        canal en su velocidad). Sobrescribe el de la
+                        plantilla.
+  --reverse-velocity    Invierte el sentido del eje de velocidad (equipos que
+                        barren de + a −).
+  --instrument NOMBRE   Equipo guardado (opcional): sus correcciones de
+                        lectura, forma de onda y plegado, y para cada espectro
+                        la calibración vigente en su fecha de medida. 'auto':
+                        el equipo que reconoce el (primer) espectro por su
+                        nombre o su cabecera. Incompatible con --vmax.
+  --instruments-dir DIR
+                        Carpeta de la biblioteca de equipos (por defecto la de
+                        la GUI, ~/.config/mossbauer_fe33_gui/instruments).
   --quiet               No imprimir el resumen por stdout (solo código de
                         salida).
 ```
@@ -132,7 +212,17 @@ python fit_bhf_distribution_cli.py sample.adt --reg-mode maxent
 python fit_bhf_distribution_cli.py sample.adt --shape binomial \
     --binomial-conc 5 --binomial-start 33 --binomial-step -2.5
 python fit_bhf_distribution_cli.py sample.adt --dist-2d --pair delta-quad
+
+# Unfolded single sweep (or a velocity + counts CSV, read as is);
+# refine δ, Γ and the D23 line ratio; sharp site with its Γ kept fixed
+python fit_bhf_distribution_cli.py sweep.adt --fold single_sweep
+python fit_bhf_distribution_cli.py sample.adt --shape gaussiana --free delta,gamma,d23
+python fit_bhf_distribution_cli.py sample.adt --sharp-bhf 33 \
+    --free sharp_delta,sharp_bhf
 ```
+
+`--alpha auto` (the default) scans α and picks it with the same rule as the GUI's
+L-curve; the summary says which rule decided.
 
 <details><summary>Full options</summary>
 
@@ -140,6 +230,9 @@ python fit_bhf_distribution_cli.py sample.adt --dist-2d --pair delta-quad
 usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--center CENTER] [--vmax VMAX]
                                    [--norm-percentile NORM_PERCENTILE]
+                                   [--fold {fold,single_sweep,two_branches}]
+                                   [--reverse-velocity] [--channel-sub N]
+                                   [--unweighted]
                                    [--variable {bhf,quad,delta}]
                                    [--fixed-bhf FIXED_BHF]
                                    [--shape {histograma,gaussiana,vbf,binomial,czjzek,czjzek-ext,lecaer}]
@@ -181,14 +274,14 @@ usage: fit_bhf_distribution_cli.py [-h] [--out-prefix OUT_PREFIX]
                                    [--slope SLOPE] [--sharp-bhf SHARP_BHF]
                                    [--sharp-delta SHARP_DELTA]
                                    [--sharp-quad SHARP_QUAD]
-                                   [--sharp-gamma SHARP_GAMMA] [--scan-alpha]
-                                   [--alpha-min ALPHA_MIN]
+                                   [--sharp-gamma SHARP_GAMMA] [--free FREE]
+                                   [--scan-alpha] [--alpha-min ALPHA_MIN]
                                    [--alpha-max ALPHA_MAX]
                                    [--alpha-count ALPHA_COUNT] [--plot]
                                    [--edge-anchor B]
                                    [--intensity-convention {depth,area}]
                                    [--line-asym A]
-                                   [--sextet-pattern {alpha_fe,normos}]
+                                   [--sextet-pattern {alpha_fe,legacy,normos}]
                                    input
 
 Ajusta una distribución hiperfina P(BHF)/P(ΔEQ)/P(IS), 1D o 2D, a un espectro
@@ -207,6 +300,25 @@ options:
                         12.
   --norm-percentile NORM_PERCENTILE
                         Percentil para normalizar cuentas dobladas.
+  --fold {fold,single_sweep,two_branches}
+                        Plegado de las cuentas por canal (drive triangular),
+                        como en el ajuste normal: 'fold' (doblar; por
+                        defecto), 'single_sweep' (un solo barrido o ya
+                        doblado: v lineal de −Vmax a +Vmax, sin doblar ni
+                        recortar) o 'two_branches' (crudo sin doblar, cada
+                        canal en su velocidad). Un fichero con eje de
+                        velocidad propio (p. ej. CSV velocidad, cuentas) se
+                        usa tal cual.
+  --reverse-velocity    Invierte el sentido del eje de velocidad (equipos que
+                        barren de + a −).
+  --channel-sub N       Integra el kernel sobre la anchura del canal con N
+                        nodos de Gauss-Legendre (1 = centro del canal, por
+                        defecto). Es la «Integración por canal» de la GUI; con
+                        Γ fija y canal no ≪ Γ, evaluar en el centro ensancha
+                        P.
+  --unweighted          Ajustar sin pesos (como antes): por defecto se pondera
+                        con la σ Poisson de las cuentas dobladas, igual que la
+                        interfaz.
   --variable {bhf,quad,delta}
                         Variable de la distribución: bhf → P(BHF); quad →
                         P(ΔEQ) con BHF fijo; delta → P(δ), distribución de
@@ -273,10 +385,10 @@ options:
                         Correlación lineal ΔEQ(H): dΔEQ/dH. 0 = clásico.
   --d13 D13             Razón de áreas de las líneas (1,6)/(3,4) del kernel
                         sextete (convenio NORMOS D13; 3 = patrón estándar).
-                        Solo --shape histograma.
+                        --shape histograma, gaussiana o vbf.
   --d23 D23             Razón de áreas de las líneas (2,5)/(3,4) del kernel
                         sextete (convenio NORMOS D23; 2 = polvo, 0-4 =
-                        textura). Solo --shape histograma.
+                        textura). --shape histograma, gaussiana o vbf (1D).
   --kernel-treatment {1er_orden,hamiltoniano}
                         Física del kernel sextete: '1er_orden' clásico o
                         'hamiltoniano' (promedio de polvo del Hamiltoniano
@@ -315,7 +427,9 @@ options:
                         Bins de la segunda variable en modo 2D.
   --alpha-quad ALPHA_QUAD
                         Regularización en la dirección de la segunda variable
-                        (2D); por defecto igual a --alpha.
+                        (2D); por defecto igual a --alpha (también en el
+                        barrido de --alpha auto/--scan-alpha; dado a mano,
+                        queda fijo).
   --delta DELTA         δ (desplazamiento isomérico) fijo. Por defecto intenta
                         .RES o 0.
   --quad QUAD           ΔEQ fijo. Por defecto intenta .RES/.JOB o 0.
@@ -325,7 +439,12 @@ options:
   --bmax BMAX           Máximo de la malla (T para bhf, mm/s para quad/delta).
                         Por defecto 50 T / 3 mm/s / 2 mm/s.
   --nbins NBINS         Número de bins de la malla
-  --alpha ALPHA         Regularización α
+  --alpha ALPHA         Regularización α del histograma, o «auto» (por
+                        defecto): barre α y toma la esquina de la curva L
+                        salvo que el criterio de discrepancia la descarte
+                        (choose_alpha, lo mismo que la GUI); también en 2D.
+                        Hasta la v6.0.0 el valor por defecto era 0.01, casi
+                        sin regularizar.
   --no-fit-baseline     Fija la línea base
   --no-fit-slope        Fija la pendiente
   --baseline BASELINE   Línea base inicial/fija
@@ -339,6 +458,16 @@ options:
                         ΔEQ de los sextetes nítidos; por defecto usa --quad
   --sharp-gamma SHARP_GAMMA
                         Γ de los sextetes nítidos; por defecto usa --gamma
+  --free FREE           Parámetros a refinar alrededor del ajuste de P,
+                        separados por comas: delta, quad, gamma, delta_slope,
+                        quad_slope, d23 (razón 2-5/3-4, histograma, gaussiana
+                        o vbf 1D), sharp (δ, ΔEQ, BHF y Γ de cada nítido), uno
+                        a uno sharp_delta, sharp_quad, sharp_bhf, sharp_gamma
+                        (p. ej. --free sharp_delta,sharp_bhf deja Γ del nítido
+                        fija, como los demás programas) y sharp_int2 (su razón
+                        2-5/3-4, en el resumen como d23). Es el mismo refinado
+                        global que la GUI (refine_distribution_globals); el
+                        valor dado es el de arranque.
   --scan-alpha          Además escanea α para una L-curve simple
   --alpha-min ALPHA_MIN
   --alpha-max ALPHA_MAX
@@ -356,11 +485,13 @@ options:
   --line-asym A         Asimetría de línea por interferencia (AKS de NORMOS-
                         SITE): el perfil se multiplica por 1 - A*(v-v0)/Γ. 0 =
                         línea simétrica.
-  --sextet-pattern {alpha_fe,normos}
-                        Convenio de posiciones del sexteto del kernel:
-                        'alpha_fe' (patrón publicado de α-Fe, por defecto) o
-                        'normos' (derivado de los momentos nucleares, como
-                        NORMOS-SITE).
+  --sextet-pattern {alpha_fe,legacy,normos}
+                        Patrón de posiciones del sexteto del kernel: 'normos'
+                        (derivado de los momentos nucleares, como NORMOS-SITE;
+                        por defecto) o 'legacy' (el histórico de Fitbauer
+                        hasta la v5.2.4; 'alpha_fe' es su alias). Una Vmax
+                        calibrada antes de la v5.2.5 se usa con 'legacy' o
+                        multiplicada por 0.999623.
 ```
 </details>
 

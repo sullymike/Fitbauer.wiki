@@ -2,24 +2,24 @@
 
 # NORMOS interoperability: `.JOB` files
 
-Module: `core/normos_job.py` (pure functions) · GUI: **File ▸ NORMOS (.JOB)**
+Module: `core/normos_job.py` (pure functions) · GUI: **File ▸ Other programs**
 
 ---
 
 ## What it is and why
 
 NORMOS (R. A. Brand, 1990-1994) is the program behind a large part of the
-published Mössbauer literature. It runs under DOS, it is proprietary and it is no
-longer maintained, yet many laboratories keep years of work stored as `.JOB` files.
+published Mössbauer literature. It was originally distributed free of charge with
+its source code and is written for MS-DOS; many laboratories keep years of work stored as `.JOB` files.
 
 Fitbauer reads and writes that format. It **does not run NORMOS and does not ship
-it**: it only speaks its text format, which is not proprietary.
+it**: it only speaks its text format.
 
 ---
 
 ## Importing
 
-**File ▸ NORMOS (.JOB) ▸ Import NORMOS job…**
+**File ▸ Other programs ▸ Import NORMOS job…**
 
 It rebuilds the model in the panels **and loads the spectrum**. A `.JOB` names its
 files in the first four lines, with no path, because NORMOS ran under DOS with
@@ -59,7 +59,7 @@ the centres fall exactly on the NORMOS nodes.
 
 ## Exporting
 
-**File ▸ NORMOS (.JOB) ▸ Export NORMOS job…** writes the current model in NORMOS
+**File ▸ Other programs ▸ Export NORMOS job…** writes the current model in NORMOS
 format. NORMOS has been verified to **accept the file Fitbauer produces**,
 reproducing the original theory with a difference of exactly zero.
 
@@ -72,24 +72,31 @@ This is the delicate part, and getting it wrong raises no error:
 | NORMOS | Meaning in Fitbauer |
 |---|---|
 | `WID`, `W13`, `W23` | `WID` is the width of lines 3,4 and `W13`/`W23` are relative to it; `gamma1` is that of lines 1,6. The conversion is `gamma1 = WID·W13` |
-| `D13`, `D23` | **Area** ratios. `int1`/`int2` are **depth** ratios. They agree only when the widths are equal |
+| `D13`, `D23` | **Area** ratios. They go straight into `int1`/`int2` with the by-area intensity convention, which the import switches on |
 | `DEP` (or `ARE`) | The subspectrum **area** in mm/s, not a depth |
 | `NDEX`/`FACTOR`/`CONST` | Constraints in NORMOS's **global** numbering, `13 + 15·(n−1)` |
 
-### The BHF scale
+### The NORMOS conventions
 
-NORMOS derives the sextet line positions from the nuclear moments; Fitbauer uses
-the published α-Fe pattern. They do not differ by a simple scale factor. To
-reproduce one of its BHF values exactly, fit with the NORMOS convention active:
+Since v5.2.5 Fitbauer uses by default the same line pattern as NORMOS (derived from
+the nuclear moments), so both give the same BHF. Fitbauer's legacy pattern (up to
+v5.2.4) gave, on the same velocity axis, a BHF 0.035 % apart; see
+`docs/calibration_33T.md`.
+
+On import, the NORMOS intensities by area and relaxation rule are also switched on
+(and its pattern, if the legacy one was selected), and the job gives NORMOS's values.
+They can be changed in *Fit › Advanced fit options › Conventions (NORMOS
+compatibility)*, and loading another spectrum afterwards switches back to Fitbauer's
+(those chosen by hand in that menu are kept). The `.JOB`'s `VMAX` is NORMOS's,
+consistent with its pattern. In a script the conventions go in the model:
 
 ```python
-from core.constants import sextet_pattern
-
-with sextet_pattern("normos"):
-    ...   # the fit uses NORMOS line positions
+ms.sextet_pattern = "normos"          # ModelState (the default)
+ms.intensity_convention = "area"
 ```
 
-The difference is about 0.1 T.
+A `with sextet_pattern(...)` around the fit is **not enough**: the fit imposes the
+model's pattern. It only applies when evaluating the model outside the fit.
 
 ---
 
@@ -101,17 +108,10 @@ channel away from what the file asked for. Fitbauer runs its own search —the
 correct counterpart— and reports the `PFP` as information only.
 
 There is a second subtlety. The refined point NORMOS **prints** in its `.RES` is not
-where it folds either: its final routine (`normospr.for:601-604`) truncates it and
-adds whole channels,
-
-```fortran
-IPFA = PFA + 1.0E-4          ! real→integer assignment: truncates
-IPFP = PFP + 1.0E-4
-DO 602 L=1,NP
-  TEMP(L) = Y(IPFA-L+1) + Y(IPFA+L)
-```
-
-The pairs sum to `2·IPFA+1`, so the symmetry axis falls at `⌊PFP⌋ + 0.5`. It lives
+where it folds either. When folding, NORMOS turns that point into a whole channel
+number by truncating it, and then adds the channels in pairs, at the same distance
+on either side of that integer. The indices of each pair sum to `2·⌊PFP⌋ + 1`, so the
+effective symmetry axis falls at `⌊PFP⌋ + 0.5`, not at the printed value. It lives
 in `core.normos_job.punto_de_doblado_normos()`, and taking it into account is what
 makes its fits reproducible.
 
@@ -147,8 +147,7 @@ as much as what was:
   Fitbauer σ is imported as the value of the «Czjzek σ» control, fixed if the
   `.JOB` has `STGFIT=.FALSE.`; the import warning gives the equivalent σ.
 - The width of the Gaussian (`DISTRI=2`) is not STG. According to the
-  WinNormos manual (§2.3.2) and the source (`distcalf.for`, `distlstf.for`), in
-  the Gaussian and in the Czjzek and Le Caër shapes NORMOS broadens STG
+  WinNormos manual (§2.3.2), in the Gaussian and in the Czjzek and Le Caër shapes NORMOS broadens STG
   with the step so that P is never narrower than a bin: the real σ, the one
   Fitbauer fits, is **√(STG² + DTB²)** (or DTQ, DTI). Checked on bank J1 (DTB =
   1 T): fitted σ 1.801/3.163/5.112 T against √(STG²+1) = 1.803/3.162/5.099 T.
@@ -158,8 +157,8 @@ as much as what was:
 - The `LAMDA` smoothing parameter. NORMOS's is absolute and Fitbauer's `alpha` is
   dimensionless, so there is no one-to-one conversion: set it with the L-curve. The
   `BETA/LAMDA` **ratio** IS preserved and becomes the edge anchor.
-- `DTQ` in field distributions. The `distcalf.for` loops for METHOD 1-5 compute
-  `RH = BHF+PP*DTB` and `RI = ISO+PP*DTI` and **do not touch ΔEQ**, so carrying it
+- `DTQ` in field distributions. With METHOD 1-5 NORMOS's grid steps
+  BHF and ISO but **does not touch ΔEQ**, so carrying it
   over would introduce a correlation NORMOS never applied.
 
 > **Watch out for inherited `.JOB` files.** The DIST format does not accept SITE
@@ -186,10 +185,11 @@ python mossbauer_fit_cli.py --template model.json --spectrum measurement.ws5 \
 
 The equivalence with NORMOS is not a statement of intent: it is measured on two
 independent benchmarks, 411 synthetic spectra and 407 real jobs made with the
-original program. Of the real ones only the 216 where NORMOS fitted well (reduced
+original program. Of the real ones only the 146 where NORMOS fitted well (reduced
 χ² ≤ 2) and both programs see the same spectrum count: starting from NORMOS's
-solution, Fitbauer reaches the same or a lower χ² in 211 of them, and the
-parameters agree to a median of 0.0014 mm/s in δ and 0.016 T in BHF. The real
+solution, with the same free parameters and the data folded as NORMOS folds
+them, Fitbauer reaches the same or a lower χ² in all 146, and the parameters
+agree to a median of 0.0006 mm/s in δ and 0.0034 T in BHF. The real
 jobs are not distributed (they are laboratory data); the synthetic bank and the
 full reports are in
 [`validacion/informe/`](https://github.com/sullymike/Fitbauer/tree/main/validacion/informe).

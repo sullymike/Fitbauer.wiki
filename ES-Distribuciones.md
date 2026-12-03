@@ -66,7 +66,7 @@ amplitud libre no negativa, ajustada junto a la distribución.
   Los pesos son la marginal de Vzz con signo de un tensor de Czjzek,
   P(q) = ½√(2/π)·[(3q²−2)e^(−q²/2) + (2 − 8q²/3)e^(−2q²/3)] con q = x/σ (comprobada
   por Monte Carlo). Solo σ, con el mismo control. Es el `DISTRI=4` con `METHOD=7` de
-  NORMOS-DIST (`distcalf.for`), con la misma σ² = STG² + DTQ²; NORMOS lee los
+  NORMOS-DIST, con la misma σ² = STG² + DTQ²; NORMOS lee los
   subespectros de un fichero spline y Fitbauer los calcula. CLI: `--shape lecaer`
   con `--variable quad --fixed-bhf B`.
 
@@ -89,8 +89,15 @@ Penaliza la curvatura de la distribución:
 $$\Phi(\mathbf{p}) = \|W^{1/2}(X\mathbf{z} - \mathbf{y})\|^2 + \alpha \|L\mathbf{p}\|^2$$
 
 donde $L$ es el operador de segunda diferencia. Favorece distribuciones suaves. α es
-adimensional (log α ≈ 0 es el equilibrio natural datos/suavidad); el botón **L-curve α**
-recorre α, marca el codo (máxima curvatura) y permite elegir otro valor con un clic.
+adimensional; con datos ponderados el equilibrio datos/suavidad suele estar en log α ≈ 3–5,
+más bajo cuantas más cuentas (banco J de NORMOS-DIST), y el valor por defecto es log α = 3.
+El botón **L-curve α** recorre α, marca el codo (máxima curvatura) y sugiere un α
+(`choose_alpha`): el codo, salvo que el criterio de discrepancia lo descarte (si empeora χ²ᵣ
+más de lo que permite el ruido, o si cae más de dos décadas por debajo del mayor α que no
+lo empeora); el diálogo dice qué criterio decidió y permite elegir otro valor con un clic.
+Con máxima entropía la L-curve usa su propia penalización (distancia entrópica a P uniforme)
+y la sugerencia es su esquina, sin discrepancia (banco J: ×1,13 del óptimo frente a ×1,80).
+La CLI hace lo mismo con `--alpha auto`, que es su valor por defecto.
 
 ### Variación total (L1, para fases discretas)
 
@@ -153,7 +160,7 @@ Cada superposición tiene una casilla que la oculta; la elección se recuerda.
 
 ## Datos e informes
 
-- **Archivo → Exportar distribución…** (o **Guardar datos…** en el diálogo de P(x) o del
+- **Resultados → Exportar distribución** (o **Guardar datos…** en el diálogo de P(x) o del
   mapa 2D) guarda la distribución en texto tabulado: variable, P normalizada, σ de P,
   peso y, con pendientes κ, la curva δ(x)/ΔEQ(x) con su σ; en 2D, una fila por celda.
   La cabecera (`#`) resume forma, α, χ², ν, χ²ᵣ, AIC, BIC y los globales con su σ.
@@ -205,7 +212,7 @@ significan lo que parece:
 ```bash
 python3 fit_bhf_distribution_cli.py muestra.ws5 \
   --bmin 0 --bmax 50 --nbins 50 \
-  --gamma 0.18 --alpha 0.01 \
+  --gamma 0.18 \
   --plot --scan-alpha
 
 # P(ΔEQ) con dobletes; P(IS) con singletes:
@@ -232,8 +239,27 @@ python3 fit_bhf_distribution_cli.py muestra.adt --dist-2d --shape vbf --vbf-comp
 python3 fit_bhf_distribution_cli.py muestra.adt --dist-2d --pair delta-quad
 ```
 
-En la CLI δ, ΔEQ, Γ y las pendientes κ son valores fijos (`--delta`, `--quad`, `--gamma`,
-`--delta-slope`, `--quad-slope`); el refinado global es una función de la GUI.
+En la CLI δ, ΔEQ, Γ y las pendientes κ son por defecto valores fijos (`--delta`, `--quad`,
+`--gamma`, `--delta-slope`, `--quad-slope`, `--d23`). `--free delta,quad,gamma,delta_slope,quad_slope,d23,sharp`
+los refina alrededor del ajuste de P con el mismo bucle que la GUI
+(`refine_distribution_globals` en `mossbauer_distribution.py`; `sharp` libera δ, ΔEQ, BHF y Γ
+de cada nítido, y `sharp_delta`, `sharp_quad`, `sharp_bhf`, `sharp_gamma` uno a uno, p. ej.
+para dejar fija la Γ del sitio cristalino; `d23`, la razón 2-5/3-4 del kernel, en el histograma, la gaussiana y el VBF 1D) y el valor
+dado es el de arranque. `*_summary.json` deja en
+`refined_globals` el valor, el error, las cotas y si quedó en una cota, y en `area_split` el
+reparto del área completa (capa fina, absorción normalizada × mm/s) entre P y cada nítido,
+calculado como en la GUI (`distribution_absorption_area`, `sharp_component_areas`). El
+antiguo `area_weights_trapz` (integral de los pesos sobre la malla) no es un área física.
+
+La CLI lee también espectros sin doblar, como el ajuste normal: `--fold single_sweep` (un
+solo barrido: eje lineal de −Vmax a +Vmax, sin doblar ni recortar bordes), `--fold
+two_branches` (crudo, cada canal en su velocidad) y `--reverse-velocity`; un fichero con su
+propio eje de velocidad (p. ej. un CSV de velocidad y cuentas) se usa tal cual, con σ =
+√cuentas.
+
+La CLI pondera con la σ Poisson de las cuentas dobladas, la misma que la GUI
+(`--unweighted` ajusta sin pesos, como hasta la v6.0.0); `*_summary.json` lo
+anota en `weighted`.
 
 Salidas (prefijo `<entrada>_bhf` o `--out-prefix`):
 
@@ -282,3 +308,63 @@ print(payload["fitted_curve"])
   calibración de velocidad y al folding point. Ver el anexo de distribuciones P(IS) del manual.
 - La corrección de espesor se aplica al modelo discreto; los ajustes de distribución
   suponen absorbente delgado.
+
+## Razón de líneas D23 del kernel
+
+La razón de áreas de las líneas 2-5 frente a 3-4 de los sextetes del kernel (D23 de NORMOS;
+2 = polvo isótropo, 0 = momentos paralelos al rayo γ, 4 = perpendiculares) es en la GUI un
+parámetro de la distribución, «D23», visible con el Histograma (1D o 2D), la Gaussiana y el VBF cuando el kernel
+lleva sextetes. Está fija en 2 por defecto (y en las sesiones que no la traen); desmarcando
+«Fijo» se refina con δ, ΔEQ y Γ en el bucle externo y sale con su error en los globales. En
+la CLI es `--d23` (con `--d13`) y `--free d23`. Una razón equivocada es la causa principal de
+P(BHF) deformadas en espectros con textura: el ajuste compensa ensanchando P o apilándola
+en los bordes.
+
+## Integración por canal
+
+Con barrido continuo cada canal cuenta mientras la velocidad recorre su anchura: el espectro
+medido es el modelo promediado sobre el canal. La opción **Integración por canal** de
+Opciones avanzadas (`channel_sub`, 1 = centro del canal, por defecto) integra con
+Gauss-Legendre también el kernel de la distribución y el de los nítidos, como el ajuste
+discreto; en la CLI, `--channel-sub N`. Con Γ fija o calibrada, evaluar en el centro
+ensancha P: +0,08 T de σ con Γ = 0,30 mm/s y canal de 0,078 mm/s (±10 mm/s, 256 puntos),
++0,3 T con Γ = 0,20 y hasta +0,5 T con líneas estrechas (canal/Γ ≈ 0,65). Los espectros
+generados punto a punto (NORMOS-DIST, banco J) no llevan esa integración.
+
+## Máxima entropía y refinado global
+
+El término de entropía se pesa con el nivel medio de P (`MAXENT_ALPHA_SCALE`), así que es
+invariante de escala y el mismo α regulariza aproximadamente igual que con Tikhonov (antes,
+~10⁴ veces más). Con máxima entropía y globales libres, el bucle externo se hace con
+Tikhonov (suave) y la P final con entropía: el resolvedor de la entropía da una P escalonada
+frente a δ y Γ y el bucle no se movía del arranque. La barra de estado lo indica y el
+resultado lo anota (`outer_reg_mode`).
+
+El `int2` de un nítido magnético con «Fijo» desmarcado se refina también en el bucle externo;
+en la CLI, `--free sharp_int2`.
+
+## Avisos al actualizar desde la v6.0.0
+
+- **CLI**: pondera con σ (`--unweighted` para lo anterior) y `--alpha` es `auto` por
+  defecto (antes 0.01). El barrido usa los valores de arranque de los globales, antes de
+  refinarlos. Para reproducir un resultado antiguo: `--alpha 0.01 --unweighted`. El
+  barrido de `--scan-alpha` va de 10⁻² a 10⁸ (antes 10⁻⁶–10²), su residuo va ponderado y
+  `suggested_alpha_lcurve` sigue la regla de la GUI. El resumen trae campos nuevos
+  (`weighted`, `refined_globals`, `alpha_selection`, `area_split`, `d13`/`d23`,
+  `channel_sub`).
+- **α en la GUI**: log α = 3 en sesiones nuevas (antes 0) y atajos 1/3/5 (antes −5/−2/+1).
+  Las sesiones con Tikhonov o TV conservan su regularización, pero conviene repasar α con
+  la L-curve. En el histograma 2D, α_ΔEQ también arranca en 3 (antes 0), y la L-curve, `--alpha
+  auto` y `--scan-alpha` ya barren en 2D (antes, 10³ fijo y error).
+- **Máxima entropía**: con el mismo α regulariza ~10⁴ veces menos que antes; las sesiones
+  guardadas con `maxent` necesitan elegir α de nuevo. Con globales libres, el bucle externo
+  (y la σ de los globales) es el de Tikhonov.
+- **Nítidos**: un `int2` con «Fijo» desmarcado ahora se refina; márquelo para el
+  comportamiento anterior.
+- **Formas paramétricas con globales libres** (Gaussiana, VBF, Binomial, Czjzek…): el bucle
+  externo deriva con un paso mayor y converge donde antes se paraba; los globales refinados
+  pueden salir algo distintos. El histograma no cambia.
+- **D23** fija en 2 por defecto (también con Gaussiana y VBF): sin tocarla no cambia nada. Si cambia, cambia también el
+  área de P en el reparto de áreas.
+- **Integración por canal** > 1 ya actúa en las distribuciones: con Γ fija, P sale algo más
+  estrecha que antes. Las curvas de los nítidos del gráfico se evalúan en el centro del canal.

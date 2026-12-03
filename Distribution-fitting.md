@@ -67,7 +67,7 @@ non-negative amplitude, fitted together with the distribution.
   marginal of the signed Vzz of a Czjzek tensor,
   P(q) = ½√(2/π)·[(3q²−2)e^(−q²/2) + (2 − 8q²/3)e^(−2q²/3)] with q = x/σ (checked by
   Monte Carlo). σ only, with the same control. It is NORMOS-DIST's `DISTRI=4` with
-  `METHOD=7` (`distcalf.for`), with the same σ² = STG² + DTQ²; NORMOS reads the
+  `METHOD=7`, with the same σ² = STG² + DTQ²; NORMOS reads the
   subspectra from a spline file and Fitbauer computes them. CLI: `--shape lecaer` with
   `--variable quad --fixed-bhf B`.
 
@@ -90,8 +90,15 @@ Penalizes the curvature of the distribution:
 $$\Phi(\mathbf{p}) = \|W^{1/2}(X\mathbf{z} - \mathbf{y})\|^2 + \alpha \|L\mathbf{p}\|^2$$
 
 where $L$ is the second-difference operator. Favours smooth distributions. α is
-dimensionless (log α ≈ 0 is the natural data/smoothness balance); the **L-curve α**
-button scans α, marks the elbow (maximum curvature) and lets you pick another value with a click.
+dimensionless; with weighted data the data/smoothness balance is usually at log α ≈ 3–5,
+lower with more counts (NORMOS-DIST bench J), and the default is log α = 3. The **L-curve α**
+button scans α, marks the elbow (maximum curvature) and suggests an α (`choose_alpha`): the
+elbow, unless the discrepancy criterion rejects it (if it worsens χ²ᵣ more than the noise
+allows, or lies more than two decades below the largest α that does not); the dialog says
+which criterion decided and lets you pick another value with a click. With maximum entropy
+the L-curve uses its own penalty (entropic distance to a uniform P) and the suggestion is its
+corner, without discrepancy (bench J: ×1.13 of the optimum against ×1.80). The CLI does the same
+with `--alpha auto`, its default.
 
 ### Total Variation (L1, for discrete phases)
 
@@ -154,7 +161,7 @@ Each overlay has a check that hides it; the choice is remembered.
 
 ## Data and reports
 
-- **File → Export distribution…** (or **Save data…** in the P(x) or 2D map dialog) saves
+- **Results → Export distribution** (or **Save data…** in the P(x) or 2D map dialog) saves
   the distribution as tab-separated text: variable, normalised P, σ of P, weight and,
   with κ slopes, the δ(x)/ΔEQ(x) curve with its σ; in 2D, one row per cell. The header
   (`#`) summarises shape, α, χ², ν, reduced χ², AIC, BIC and the globals with their σ.
@@ -206,7 +213,7 @@ mean what they seem:
 ```bash
 python3 fit_bhf_distribution_cli.py sample.ws5 \
   --bmin 0 --bmax 50 --nbins 50 \
-  --gamma 0.18 --alpha 0.01 \
+  --gamma 0.18 \
   --plot --scan-alpha
 
 # P(ΔEQ) with doublets; P(IS) with singlets:
@@ -233,8 +240,26 @@ python3 fit_bhf_distribution_cli.py sample.adt --dist-2d --shape vbf --vbf-compo
 python3 fit_bhf_distribution_cli.py sample.adt --dist-2d --pair delta-quad
 ```
 
-In the CLI δ, ΔEQ, Γ and the κ slopes are fixed values (`--delta`, `--quad`, `--gamma`,
-`--delta-slope`, `--quad-slope`); the global refinement is a GUI feature.
+In the CLI δ, ΔEQ, Γ and the κ slopes are fixed values by default (`--delta`, `--quad`,
+`--gamma`, `--delta-slope`, `--quad-slope`, `--d23`). `--free delta,quad,gamma,delta_slope,quad_slope,d23,sharp`
+refines them around the fit of P with the same loop as the GUI
+(`refine_distribution_globals` in `mossbauer_distribution.py`; `sharp` frees δ, ΔEQ, BHF and Γ
+of each sharp component, and `sharp_delta`, `sharp_quad`, `sharp_bhf`, `sharp_gamma` one by
+one, e.g. to keep the Γ of the crystalline site fixed; `d23`, the 2-5/3-4 ratio of the kernel, in the 1D histogram, Gaussian and VBF)
+and the given value is the starting one. `*_summary.json` records in `refined_globals` the
+value, error, bounds and whether it ended on a bound, and in `area_split` the split of the
+full area (thin layer, normalized absorption × mm/s) between P and each sharp component,
+computed as in the GUI (`distribution_absorption_area`, `sharp_component_areas`). The old
+`area_weights_trapz` (integral of the weights over the grid) is not a physical area.
+
+The CLI also reads unfolded spectra, as the ordinary fit does: `--fold single_sweep` (one
+sweep: linear axis from −Vmax to +Vmax, neither folded nor edge-trimmed), `--fold
+two_branches` (raw, each channel at its own velocity) and `--reverse-velocity`; a file with
+its own velocity axis (e.g. a CSV of velocity and counts) is used as is, with σ = √counts.
+
+The CLI weights the fit by the Poisson σ of the folded counts, the same as the GUI
+(`--unweighted` fits without weights, as up to v6.0.0); `*_summary.json` records it in
+`weighted`.
 
 Outputs (prefix `<input>_bhf` or `--out-prefix`):
 
@@ -283,3 +308,62 @@ print(payload["fitted_curve"])
   velocity calibration and the folding point. See the P(IS) appendix of the manual.
 - The thickness correction applies to the discrete model; distribution fits assume a
   thin absorber.
+
+## Line ratio D23 of the kernel
+
+The area ratio of lines 2-5 to 3-4 of the kernel sextets (NORMOS D23; 2 = isotropic powder,
+0 = moments parallel to the γ beam, 4 = perpendicular) is in the GUI a distribution
+parameter, "D23", visible with the Histogram (1D or 2D), the Gaussian and the VBF when the kernel has sextets. It is
+fixed at 2 by default (and in sessions that do not carry it); unticking "Fixed" refines it
+with δ, ΔEQ and Γ in the outer loop, and it comes out with its error among the globals. In
+the CLI it is `--d23` (with `--d13`) and `--free d23`. A wrong ratio is the main cause of
+distorted P(BHF) in textured spectra: the fit compensates by broadening P or piling it up
+at the edges.
+
+## Channel integration
+
+With a continuous sweep, each channel counts while the velocity crosses its width: the
+measured spectrum is the model averaged over the channel. The **Channel integration** option
+in Advanced options (`channel_sub`, 1 = channel centre, the default) now also integrates the
+distribution and sharp-component kernels with Gauss-Legendre quadrature, as the discrete fit
+does; in the CLI, `--channel-sub N`. With Γ fixed or calibrated, evaluating at the centre
+broadens P: +0.08 T in σ with Γ = 0.30 mm/s and a 0.078 mm/s channel (±10 mm/s, 256
+points), +0.3 T with Γ = 0.20 and up to +0.5 T with narrow lines (channel/Γ ≈ 0.65). Spectra
+generated point by point (NORMOS-DIST, bench J) do not include that integration.
+
+## Maximum entropy and global refinement
+
+The entropy term is weighted by the mean level of P (`MAXENT_ALPHA_SCALE`), so it is scale
+invariant and the same α regularizes roughly as much as with Tikhonov (before, ~10⁴ times
+more). With maximum entropy and free globals, the outer loop uses Tikhonov (smooth) and the
+final P uses entropy: the entropy solver gives a step-like P against δ and Γ, so the loop did
+not move from its start. The status bar says so and the result records it (`outer_reg_mode`).
+
+The `int2` of a magnetic sharp component with «Fixed» unticked is now refined in the outer
+loop too; in the CLI, `--free sharp_int2`.
+
+## Notices when upgrading from v6.0.0
+
+- **CLI**: it weights by σ (`--unweighted` for the old behaviour) and `--alpha` defaults to
+  `auto` (was 0.01). The scan uses the starting values of the globals, before refining them.
+  To reproduce an old result: `--alpha 0.01 --unweighted`. The `--scan-alpha` scan runs
+  from 10⁻² to 10⁸ (was 10⁻⁶–10²), its residual is weighted and `suggested_alpha_lcurve`
+  follows the GUI rule. The summary has new fields (`weighted`, `refined_globals`,
+  `alpha_selection`, `area_split`, `d13`/`d23`, `channel_sub`).
+- **α in the GUI**: log α = 3 in new sessions (was 0) and presets 1/3/5 (were −5/−2/+1).
+  Tikhonov and TV sessions keep their regularization, but α is worth reviewing with the
+  L-curve. In the 2D histogram, α_ΔEQ also starts at 3 (was 0), and the L-curve, `--alpha
+  auto` and `--scan-alpha` now scan in 2D (before, a fixed 10³ and an error).
+- **Maximum entropy**: the same α regularizes ~10⁴ times less than before; sessions saved
+  with `maxent` need α chosen again. With free globals, the outer loop (and the σ of the
+  globals) is the Tikhonov one.
+- **Sharp components**: an `int2` with "Fixed" unticked is now refined; tick it for the old
+  behaviour.
+- **Parametric shapes with free globals** (Gaussian, VBF, Binomial, Czjzek…): the outer loop
+  differentiates with a larger step and converges where it used to stop; the refined globals
+  may come out slightly different. The histogram does not change.
+- **D23** is fixed at 2 by default (also with Gaussian and VBF): left alone, nothing changes. If it changes, the area of
+  P in the area split changes too.
+- **Channel integration** > 1 now acts on distributions: with a fixed Γ, P comes out
+  slightly narrower than before. The sharp-component curves in the plot are evaluated at
+  the channel centre.

@@ -2,25 +2,25 @@
 
 # Interoperabilidad con NORMOS: ficheros `.JOB`
 
-Módulo: `core/normos_job.py` (funciones puras) · GUI: **Archivo ▸ NORMOS (.JOB)**
+Módulo: `core/normos_job.py` (funciones puras) · GUI: **Archivo ▸ Otros programas**
 
 ---
 
 ## Qué es y por qué
 
 NORMOS (R. A. Brand, 1990-1994) es el programa con el que se ha analizado buena
-parte de la bibliografía Mössbauer publicada. Corre bajo DOS, es propietario y ya
-no se mantiene, pero muchos laboratorios guardan años de trabajo en ficheros
+parte de la bibliografía Mössbauer publicada. Al principio se distribuía
+gratis y con su código fuente, y está escrito para MS-DOS; muchos laboratorios guardan años de trabajo en ficheros
 `.JOB`.
 
 Fitbauer lee y escribe ese formato. **No ejecuta NORMOS ni lo distribuye**: solo
-habla su formato de texto, que no es propietario.
+habla su formato de texto.
 
 ---
 
 ## Importar
 
-**Archivo ▸ NORMOS (.JOB) ▸ Importar trabajo de NORMOS…**
+**Archivo ▸ Otros programas ▸ Importar trabajo de NORMOS…**
 
 Reconstruye el modelo en los paneles **y carga el espectro**. Un `.JOB` nombra sus
 ficheros en las cuatro primeras líneas, sin ruta, porque NORMOS corría en DOS con
@@ -61,7 +61,7 @@ del primer y el último nodo: los centros caen exactamente en los nodos de NORMO
 
 ## Exportar
 
-**Archivo ▸ NORMOS (.JOB) ▸ Exportar trabajo de NORMOS…** escribe el modelo actual
+**Archivo ▸ Otros programas ▸ Exportar trabajo de NORMOS…** escribe el modelo actual
 en formato NORMOS. Se ha comprobado que **NORMOS acepta el fichero que produce
 Fitbauer** y reproduce la teoría original con diferencia exactamente cero.
 
@@ -74,24 +74,31 @@ Es la parte delicada, y equivocarse aquí no da ningún error:
 | NORMOS | Significado en Fitbauer |
 |---|---|
 | `WID`, `W13`, `W23` | `WID` es la anchura de las líneas 3,4 y `W13`/`W23` son relativas a ella; `gamma1` es la de las líneas 1,6. La conversión es `gamma1 = WID·W13` |
-| `D13`, `D23` | Razones de **área**. `int1`/`int2` son razones de **profundidad**. Coinciden solo si las anchuras son iguales |
+| `D13`, `D23` | Razones de **área**. Pasan tal cual a `int1`/`int2` con el convenio de intensidades por área, que la importación activa |
 | `DEP` (o `ARE`) | El **área** del subespectro en mm/s, no una profundidad |
 | `NDEX`/`FACTOR`/`CONST` | Ligaduras en la numeración **global** de NORMOS, `13 + 15·(n−1)` |
 
-### La escala de BHF
+### Los convenios de NORMOS
 
-NORMOS deriva las posiciones del sexteto de los momentos nucleares; Fitbauer usa el
-patrón publicado de α-Fe. No difieren en un simple factor de escala. Para
-reproducir un BHF suyo exactamente, ajusta con el convenio de NORMOS activo:
+Desde la v5.2.5 Fitbauer usa por defecto el mismo patrón de líneas que NORMOS
+(derivado de los momentos nucleares), así que los dos dan el mismo BHF. El patrón
+histórico de Fitbauer (hasta la v5.2.4) daba, sobre el mismo eje de velocidad, un BHF
+un 0,035 % distinto; ver `docs/calibracion_33T.md`.
+
+Al importar, además, se activan las intensidades por área y la regla de relajación de
+NORMOS (y su patrón, si estaba elegido el histórico), y el trabajo da los valores de
+NORMOS. Se cambian en *Ajuste › Opciones avanzadas de ajuste › Convenios
+(compatibilidad NORMOS)*, y al cargar después otro espectro se vuelve a los de
+Fitbauer (los elegidos a mano en ese menú se respetan). La `VMAX` del `.JOB` es la de
+NORMOS, coherente con su patrón. En un script, los convenios van en el modelo:
 
 ```python
-from core.constants import sextet_pattern
-
-with sextet_pattern("normos"):
-    ...   # el ajuste usa las posiciones de NORMOS
+ms.sextet_pattern = "normos"          # ModelState (es el defecto)
+ms.intensity_convention = "area"
 ```
 
-La diferencia es de unos 0,1 T.
+Un `with sextet_pattern(...)` alrededor del ajuste **no basta**: el ajuste impone el
+patrón del modelo. Solo sirve para evaluar el modelo fuera del ajuste.
 
 ---
 
@@ -103,17 +110,10 @@ de un canal de lo que pedía el fichero. Fitbauer hace su propia búsqueda —qu
 análogo correcto— e informa del `PFP` solo como dato.
 
 Hay una segunda sutileza. El punto refinado que NORMOS **imprime** en su `.RES`
-tampoco es donde dobla: su rutina final (`normospr.for:601-604`) lo trunca y suma
-canales enteros,
-
-```fortran
-IPFA = PFA + 1.0E-4          ! asignación real→entero: trunca
-IPFP = PFP + 1.0E-4
-DO 602 L=1,NP
-  TEMP(L) = Y(IPFA-L+1) + Y(IPFA+L)
-```
-
-Los pares suman `2·IPFA+1`, así que el eje de simetría cae en `⌊PFP⌋ + 0,5`. Está
+tampoco es donde dobla. Al doblar, NORMOS pasa ese punto a un número entero de
+canal truncándolo, y suma después los canales a pares, a la misma distancia a un
+lado y otro de ese entero. Los índices de cada par suman `2·⌊PFP⌋ + 1`, de modo que el eje de
+simetría efectivo cae en `⌊PFP⌋ + 0,5`, y no en el valor impreso. Está
 en `core.normos_job.punto_de_doblado_normos()`, y tenerlo en cuenta es lo que
 permite reproducir sus ajustes.
 
@@ -150,8 +150,7 @@ traducido importa tanto como lo que sí:
   se importa como valor del control «σ Czjzek», fijo si el `.JOB` trae
   `STGFIT=.FALSE.`; el aviso de importación da el σ equivalente.
 - La anchura de la gaussiana (`DISTRI=2`) no es STG. Según el manual de
-  WinNormos (§2.3.2) y el fuente (`distcalf.for`, `distlstf.for`), en la gaussiana
-  y en las de Czjzek y Le Caër NORMOS ensancha STG con
+  WinNormos (§2.3.2), en la gaussiana y en las de Czjzek y Le Caër NORMOS ensancha STG con
   el paso para que P no sea más estrecha que un bin: la σ real, la que ajusta
   Fitbauer, es **√(STG² + DTB²)** (o DTQ, DTI). Comprobado en el banco J1 (DTB =
   1 T): σ ajustada 1.801/3.163/5.112 T frente a √(STG²+1) = 1.803/3.162/5.099 T.
@@ -161,8 +160,8 @@ traducido importa tanto como lo que sí:
 - El parámetro de suavizado `LAMDA`. El de NORMOS es absoluto y el `alpha` de
   Fitbauer adimensional, así que no hay conversión uno a uno: hay que fijarlo con
   la L-curve. La **razón** `BETA/LAMDA` sí se conserva y es el anclaje de bordes.
-- `DTQ` en las distribuciones de campo. Los bucles de `distcalf.for` para
-  METHOD 1-5 calculan `RH = BHF+PP*DTB` y `RI = ISO+PP*DTI` y **no tocan ΔEQ**, así
+- `DTQ` en las distribuciones de campo. Con METHOD 1-5 la malla de
+  NORMOS avanza BHF e ISO pero **no toca ΔEQ**, así
   que trasladarlo metería una correlación que NORMOS nunca aplicó.
 
 > **Cuidado con los `.JOB` heredados.** El formato de DIST no admite claves de SITE
@@ -189,10 +188,11 @@ python mossbauer_fit_cli.py --template modelo.json --spectrum medida.ws5 \
 
 La equivalencia con NORMOS no es una afirmación de intenciones: está medida sobre
 dos bancos independientes, 411 espectros sintéticos y 407 trabajos reales hechos
-con el programa original. De los reales solo cuentan los 216 en que NORMOS ajustó
+con el programa original. De los reales solo cuentan los 146 en que NORMOS ajustó
 bien (χ² reducido ≤ 2) y los dos programas ven el mismo espectro: partiendo de la
-solución de NORMOS, Fitbauer llega al mismo χ² o a uno menor en 211 de ellos, y los
-parámetros coinciden en mediana a 0.0014 mm/s en δ y 0.016 T en BHF. Los trabajos
+solución de NORMOS, con los mismos parámetros libres y los datos doblados como
+NORMOS, Fitbauer llega al mismo χ² o a uno menor en los 146, y los parámetros
+coinciden en mediana a 0.0006 mm/s en δ y 0.0034 T en BHF. Los trabajos
 reales no se distribuyen (son datos de laboratorio); el banco sintético y los
 informes completos están en
 [`validacion/informe/`](https://github.com/sullymike/Fitbauer/tree/main/validacion/informe).
